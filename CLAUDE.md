@@ -14,7 +14,9 @@ Trao đổi với mình bằng **tiếng Việt**. Code, tên biến và commit 
 - `npm run dev`: chạy dev server
 - `npm run test:run`: chạy test một lần
 - `npm run typecheck`: kiểm tra kiểu
-- `npm run build`: build production
+- `npm run build`: build production (`npm run preview` để chạy thử bản build, có header COOP/COEP)
+- `npm run match:levels`: cho các cấp minimax đấu cặp (lâu, mặc định bị bỏ qua khi test)
+- `npm run match:fairy`: cho Fairy-Stockfish (cấp 5 và skill 10/5/0) đấu với cấp 4 (rất lâu)
 
 Trước khi báo xong một bước, **luôn chạy `npm run test:run` và `npm run typecheck`**, và cả hai phải pass.
 
@@ -31,7 +33,7 @@ src/
     types.ts      # interface Engine + giao thức message với Worker
     levels.ts     # cấu hình 5 cấp độ
     minimax/      # AI tự viết (cấp 1-4)                     (xong)
-    fairy/        # wrapper Fairy-Stockfish WASM (cấp 5)     (TODO)
+    fairy/        # wrapper Fairy-Stockfish WASM (cấp 5)     (xong)
   components/     # Component Vue
   App.vue
 ```
@@ -89,6 +91,7 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Giao tiếp qua UCI: `uci` → `setoption name UCI_Variant value xiangqi` → `setoption name Skill Level value N` → `position fen ...` → `go movetime ...` → đọc `bestmove`.
 - Lazy-load engine, chỉ tải khi chọn cấp 5. Hiện trạng thái "Đang tải engine...".
 - Header COOP/COEP đã cấu hình sẵn trong `vite.config.ts` và `vercel.json` (cần cho `SharedArrayBuffer`). Nếu không có cross-origin isolation thì fallback sang bản đơn luồng.
+- **Đã làm:** package `fairy-stockfish-nnue.wasm@1.1.12` (GPL-3.0, bản pthreads, cần SharedArrayBuffer + WASM SIMD, **không có bản đơn luồng**). `scripts/copy-engine.mjs` (postinstall) copy engine vào `public/engine/` để tự host; file `.js`/`.wasm` ở đó bị gitignore. Cấu hình: Threads = min(số nhân - 1, 4), Hash 32 MB, Use NNUE = false. Trình duyệt thiếu SIMD hoặc cross-origin isolation thì báo lỗi và gợi ý cấp 4 (không treo). Repo phát hành theo GPL-3.0, có dòng ghi công Fairy-Stockfish ở chân trang.
 
 ### Bước 5: Hoàn thiện
 - Chọn cấp độ, chọn màu quân, đồng hồ (tuỳ chọn), lịch sử nước đi, animation di chuyển quân, responsive trên điện thoại.
