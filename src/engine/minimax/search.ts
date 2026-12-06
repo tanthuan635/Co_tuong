@@ -12,6 +12,8 @@ export const MATE = 30000
 const MATE_BOUND = MATE - 1000
 const INF = 32000
 const MAX_PLY = 64
+/** Độ sâu tối đa khi không giới hạn độ sâu (chỉ giới hạn thời gian). */
+export const UNLIMITED_DEPTH = 48
 
 export interface SearchParams {
   maxDepth: number
@@ -19,6 +21,10 @@ export interface SearchParams {
   timeLimitMs: number
   /** 0..1: xác suất chọn ngẫu nhiên trong nhóm nước tốt nhất (cho cấp thấp). */
   randomness?: number
+  /** Khi chọn ngẫu nhiên: các nước kém nước tốt nhất không quá chừng này điểm đều có thể được chọn. */
+  randomMargin?: number
+  /** Bật quiescence search (mặc định true). Tắt đi thì máy không thấy nước ăn lại => hay hớ quân. */
+  quiescence?: boolean
   /** Nguồn ngẫu nhiên, mặc định Math.random (test có thể truyền vào để cố định). */
   rng?: () => number
 }
@@ -72,6 +78,7 @@ class Searcher {
   constructor(
     private readonly b: EngineBoard,
     timeLimitMs: number,
+    private readonly useQuiescence = true,
   ) {
     this.deadline = performance.now() + timeLimitMs
   }
@@ -120,7 +127,7 @@ class Searcher {
     const side = b.side
     const inCheck = b.inCheck(side)
     if (inCheck && ply < MAX_PLY - 1) depth++ // gia hạn khi bị chiếu
-    if (depth <= 0 || ply >= MAX_PLY - 1) return this.quiesce(alpha, beta, ply)
+    if (depth <= 0 || ply >= MAX_PLY - 1) return this.useQuiescence ? this.quiesce(alpha, beta, ply) : b.evaluate()
     this.nodes++
 
     // Bảng hoán vị
@@ -283,7 +290,8 @@ export function searchBestMove(fen: string, params: SearchParams): SearchResult 
   if (rootMoves.length === 1) return done(rootMoves[0]!, 0, 0, 0)
 
   // Độ sâu 1 không bị giới hạn thời gian để luôn có nước đi hợp lệ
-  const searcher = new Searcher(b, Number.POSITIVE_INFINITY)
+  const useQ = params.quiescence ?? true
+  const searcher = new Searcher(b, Number.POSITIVE_INFINITY, useQ)
   let bestMove = rootMoves[0]!
   let bestScore = -INF
   let completed = 0
@@ -311,19 +319,25 @@ export function searchBestMove(fen: string, params: SearchParams): SearchResult 
   const randomness = params.randomness ?? 0
   const rng = params.rng ?? Math.random
   if (randomness > 0 && completed > 0 && rng() < randomness && Math.abs(bestScore) < MATE_BOUND) {
-    const picked = pickRandomGoodMove(b, rootMoves, completed, rng)
+    const picked = pickRandomGoodMove(b, rootMoves, completed, rng, params.randomMargin ?? DEFAULT_RANDOM_MARGIN, useQ)
     if (picked) bestMove = picked
   }
 
   return done(bestMove, bestScore, completed, nodes)
 }
 
-/** Số nước tốt nhất được đưa vào nhóm chọn ngẫu nhiên, và độ chênh tối đa so với nước tốt nhất. */
-const RANDOM_TOP_N = 4
-const RANDOM_MARGIN = 150
+const DEFAULT_RANDOM_MARGIN = 150
 
-function pickRandomGoodMove(b: EngineBoard, rootMoves: number[], depth: number, rng: () => number): number | null {
-  const s = new Searcher(b, Number.POSITIVE_INFINITY)
+/** Chấm điểm mọi nước ở gốc (cửa sổ đầy đủ) rồi chọn ngẫu nhiên đều trong nhóm kém nước tốt nhất không quá margin. */
+function pickRandomGoodMove(
+  b: EngineBoard,
+  rootMoves: number[],
+  depth: number,
+  rng: () => number,
+  margin: number,
+  useQuiescence: boolean,
+): number | null {
+  const s = new Searcher(b, Number.POSITIVE_INFINITY, useQuiescence)
   const side: Side = b.side
   const scored: { m: number; score: number }[] = []
   for (const m of rootMoves) {
@@ -334,6 +348,18 @@ function pickRandomGoodMove(b: EngineBoard, rootMoves: number[], depth: number, 
   scored.sort((a, c) => c.score - a.score)
   const top = scored[0]
   if (!top) return null
-  const pool = scored.slice(0, RANDOM_TOP_N).filter((x) => x.score >= top.score - RANDOM_MARGIN)
+  const pool = scored.filter((x) => x.score >= top.score - margin)
   return pool[Math.floor(rng() * pool.length)]?.m ?? top.m
+}
+
+/** PRNG có seed (mulberry32), dùng để test chọn nước ngẫu nhiên ổn định. */
+export function seededRng(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }

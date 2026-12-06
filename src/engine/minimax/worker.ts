@@ -3,7 +3,7 @@
 // MinimaxEngine.stop() sẽ terminate worker thay vào đó.
 
 /// <reference lib="webworker" />
-import { getLevel } from '../levels'
+import { paramsForLevel } from './params'
 import { NO_MOVE, type WorkerRequest, type WorkerResponse } from '../types'
 import { searchBestMove } from './search'
 
@@ -19,13 +19,9 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       break
     case 'search':
       try {
-        const cfg = getLevel(req.opts.level)
-        if (cfg.engine !== 'minimax') throw new Error(`Cấp ${cfg.level} không dùng minimax`)
-        const r = searchBestMove(req.fen, {
-          maxDepth: cfg.depth ?? 4,
-          timeLimitMs: req.opts.movetimeMs ?? cfg.timeLimitMs ?? 2500,
-          randomness: cfg.randomness,
-        })
+        const params = paramsForLevel(req.opts.level)
+        if (req.opts.movetimeMs) params.timeLimitMs = req.opts.movetimeMs
+        const r = searchBestMove(req.fen, params)
         post({
           type: 'bestmove',
           id: req.id,

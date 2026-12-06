@@ -25,12 +25,13 @@ src/
   core/           # Luật cờ, KHÔNG phụ thuộc Vue hay DOM. Hàm thuần.
     types.ts      # Board, Piece, Move, Position + hệ toạ độ
     fen.ts        # parse/xuất FEN, chuyển Move <-> UCI   (đã xong + có test)
-    rules.ts      # sinh nước đi, chiếu, chiếu bí          (TODO)
+    rules.ts      # sinh nước đi, chiếu, chiếu bí          (xong)
+    game.ts       # lịch sử ván, undo, hoà lặp 3 lần       (xong)
   engine/
     types.ts      # interface Engine + giao thức message với Worker
     levels.ts     # cấu hình 5 cấp độ
-    minimax/      # AI tự viết (cấp 1-3)                     (TODO)
-    fairy/        # wrapper Fairy-Stockfish WASM (cấp 4-5)   (TODO)
+    minimax/      # AI tự viết (cấp 1-4)                     (xong)
+    fairy/        # wrapper Fairy-Stockfish WASM (cấp 5)     (TODO)
   components/     # Component Vue
   App.vue
 ```
@@ -66,18 +67,26 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Đánh dấu nước vừa đi, báo "Chiếu!", báo kết thúc ván.
 - Undo, ván mới, lật bàn cờ (chọn cầm Đỏ hay Đen).
 
-### Bước 3: AI minimax (`engine/minimax/`), cấp 1–3
+### Bước 3: AI minimax (`engine/minimax/`), cấp 1–4
 - Negamax + alpha-beta, iterative deepening, sắp xếp nước đi (ưu tiên nước ăn quân theo MVV-LVA).
 - Hàm đánh giá: giá trị quân + bảng điểm vị trí (piece-square table) cho từng loại quân.
 - Quiescence search cho các nước ăn quân, để tránh hiệu ứng đường chân trời.
 - Chạy trong Worker (`minimax/worker.ts`), class `MinimaxEngine implements Engine`.
-- Cấp độ lấy theo `levels.ts` (depth + randomness).
+- Cấp độ lấy theo `levels.ts` (chuyển thành tham số search qua `minimax/params.ts`):
+
+  | Cấp | Tên | Cấu hình |
+  |---|---|---|
+  | 1 | Gà | minimax độ sâu 1, **tắt quiescence**, 50% số nước chọn ngẫu nhiên trong khoảng 350 điểm so với nước tốt nhất (thỉnh thoảng hớ quân thật) |
+  | 2 | Dễ | độ sâu 3, có quiescence, 50% số nước chọn ngẫu nhiên trong khoảng 50 điểm |
+  | 3 | Trung bình | độ sâu 6 |
+  | 4 | Khó | không giới hạn độ sâu, giới hạn thời gian 2 giây |
+  | 5 | Trùm | Fairy-Stockfish (Bước 4) |
 - Test: AI phải thấy được chiếu bí 1 nước, và không bỏ không quân lớn.
 
-### Bước 4: Fairy-Stockfish (`engine/fairy/`), cấp 4–5
+### Bước 4: Fairy-Stockfish (`engine/fairy/`), cấp 5
 - Dùng bản WASM của Fairy-Stockfish. **Hỏi mình trước khi cài package**, và kiểm tra tên package/cách load trên npm cho đúng.
 - Giao tiếp qua UCI: `uci` → `setoption name UCI_Variant value xiangqi` → `setoption name Skill Level value N` → `position fen ...` → `go movetime ...` → đọc `bestmove`.
-- Lazy-load engine, chỉ tải khi chọn cấp 4–5. Hiện trạng thái "Đang tải engine...".
+- Lazy-load engine, chỉ tải khi chọn cấp 5. Hiện trạng thái "Đang tải engine...".
 - Header COOP/COEP đã cấu hình sẵn trong `vite.config.ts` và `vercel.json` (cần cho `SharedArrayBuffer`). Nếu không có cross-origin isolation thì fallback sang bản đơn luồng.
 
 ### Bước 5: Hoàn thiện
