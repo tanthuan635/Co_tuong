@@ -10,9 +10,11 @@
     "test": "vitest",
     "test:run": "vitest run",
     "typecheck": "vue-tsc --noEmit",
-    "match:levels": "vitest run --mode match src/engine/minimax/match.test.ts"
+    "match:levels": "vitest run --mode match src/engine/minimax/match.test.ts",
+    "postinstall": "node scripts/copy-engine.mjs"
   },
   "dependencies": {
+    "fairy-stockfish-nnue.wasm": "1.1.12",
     "vue": "^3.5.0"
   },
   "devDependencies": {
