@@ -6,9 +6,9 @@ import { moveToUci, toFen, uciToMove } from './core/fen'
 import { createGame, currentPosition, gameResult, lastMove, playMove, undo, type Game } from './core/game'
 import { findKing, isInCheck, legalMovesFrom } from './core/rules'
 import { opposite, type Color, type Square } from './core/types'
-import { LEVELS } from './engine/levels'
+import { LEVELS, getLevel } from './engine/levels'
 import { MinimaxEngine } from './engine/minimax/MinimaxEngine'
-import { NO_MOVE, type SearchInfo } from './engine/types'
+import { NO_MOVE, type Engine, type SearchInfo } from './engine/types'
 
 const game = shallowRef<Game>(createGame())
 const selected = ref<Square | null>(null)
@@ -38,6 +38,7 @@ const statusText = computed(() => {
   const r = result.value
   switch (r.status) {
     case 'ongoing':
+      if (engineLoading.value) return 'Đang tải engine...'
       if (thinking.value) return 'Máy đang nghĩ...'
       return vsAI.value
         ? position.value.turn === playerColor.value
@@ -55,11 +56,55 @@ const statusText = computed(() => {
 
 // ---- Máy đánh ----
 
-const engine = new MinimaxEngine()
-onBeforeUnmount(() => engine.dispose())
+type EngineWithInfo = Engine & { lastInfo: SearchInfo | null }
 
+const minimax = new MinimaxEngine()
+/** Fairy-Stockfish (cấp 5) chỉ được tải khi cần: cả code lẫn file wasm. */
+let fairy: EngineWithInfo | null = null
+let fairyLoading: Promise<EngineWithInfo> | null = null
+onBeforeUnmount(() => {
+  minimax.dispose()
+  fairy?.dispose()
+})
+
+const engineLoading = ref(false)
 const thinking = ref(false)
 const engineError = ref('')
+/** Lỗi do cấp 5 không chạy được: hiện nút gợi ý chuyển sang cấp 4. */
+const fairyFailed = ref(false)
+
+function ensureFairy(): Promise<EngineWithInfo> {
+  if (!fairyLoading) {
+    engineLoading.value = true
+    const loading = (async () => {
+      const { FairyStockfishEngine } = await import('./engine/fairy/FairyStockfishEngine')
+      fairy ??= new FairyStockfishEngine()
+      await fairy.init()
+      return fairy
+    })()
+    fairyLoading = loading
+    loading
+      .catch(() => {
+        if (fairyLoading === loading) fairyLoading = null // cho phép thử lại
+      })
+      .finally(() => (engineLoading.value = false))
+  }
+  return fairyLoading
+}
+
+async function engineFor(level: number): Promise<EngineWithInfo> {
+  return getLevel(level).engine === 'fairy' ? ensureFairy() : minimax
+}
+
+function showEngineError(level: number, e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e)
+  if (getLevel(level).engine === 'fairy') {
+    fairyFailed.value = true
+    engineError.value = `Không dùng được cấp 5: ${msg} Bạn có thể chơi cấp 4 thay thế.`
+  } else {
+    engineError.value = `Lỗi engine: ${msg}`
+  }
+}
 const lastInfo = ref<SearchInfo | null>(null)
 /** Mỗi lần yêu cầu máy nghĩ có một mã riêng; kết quả cũ (sau undo, ván mới...) bị bỏ qua. */
 let requestToken = 0
@@ -72,12 +117,16 @@ const boardLocked = computed(() => isOver.value || thinking.value || isAITurn.va
 async function askEngine() {
   const token = ++requestToken
   const requested = game.value
+  const level = opponent.value
   thinking.value = true
   engineError.value = ''
+  fairyFailed.value = false
   try {
+    const engine = await engineFor(level)
+    if (token !== requestToken) return
     const started = performance.now()
     const request = { startFen: toFen(requested.positions[0]!), moves: requested.moves.map(moveToUci) }
-    const uci = await engine.getBestMove(request, { level: opponent.value })
+    const uci = await engine.getBestMove(request, { level })
     const wait = MIN_THINK_MS - (performance.now() - started)
     if (wait > 0) await new Promise((r) => setTimeout(r, wait))
     if (token !== requestToken || game.value !== requested) return
@@ -86,7 +135,7 @@ async function askEngine() {
   } catch (e) {
     if (token !== requestToken) return
     const msg = e instanceof Error ? e.message : String(e)
-    if (msg !== 'stopped') engineError.value = `Lỗi engine: ${msg}`
+    if (msg !== 'stopped') showEngineError(level, e)
   } finally {
     if (token === requestToken) thinking.value = false
   }
@@ -96,7 +145,8 @@ async function askEngine() {
 function cancelThinking() {
   requestToken++
   thinking.value = false
-  engine.stop()
+  minimax.stop()
+  fairy?.stop()
 }
 
 // ---- Thao tác của người chơi ----
@@ -150,9 +200,13 @@ function choosePlayerColor(c: Color) {
 
 // Đổi cấp giữa ván: huỷ lượt nghĩ cũ (watcher bên dưới sẽ cho máy nghĩ lại với cấp mới).
 // Phải khai báo trước watcher kích hoạt máy để chạy trước trong cùng một lượt cập nhật.
-watch(opponent, () => {
+watch(opponent, (level) => {
   cancelThinking()
   selected.value = null
+  engineError.value = ''
+  fairyFailed.value = false
+  // Chọn cấp 5 thì tải engine ngay để người chơi thấy trạng thái "Đang tải engine..."
+  if (level > 0 && getLevel(level).engine === 'fairy') ensureFairy().catch((e) => showEngineError(level, e))
 })
 
 // Tới lượt máy thì cho máy nghĩ. Theo dõi cả game để bắt trường hợp ván mới / undo
@@ -195,8 +249,8 @@ function onLoadFen(fen: string) {
         Đối thủ:
         <select v-model.number="opponent">
           <option :value="0">Hai người</option>
-          <option v-for="l in LEVELS" :key="l.level" :value="l.level" :disabled="l.engine !== 'minimax'">
-            Máy cấp {{ l.level }} ({{ l.label }}){{ l.engine !== 'minimax' ? ' · sắp có' : '' }}
+          <option v-for="l in LEVELS" :key="l.level" :value="l.level">
+            Máy cấp {{ l.level }} ({{ l.label }}){{ l.engine === 'fairy' ? ' · Fairy-Stockfish' : '' }}
           </option>
         </select>
       </label>
@@ -231,7 +285,10 @@ function onLoadFen(fen: string) {
       <button type="button" @click="onNewGame">Ván mới</button>
     </div>
 
-    <p v-if="engineError" class="error">{{ engineError }}</p>
+    <p v-if="engineError" class="error">
+      {{ engineError }}
+      <button v-if="fairyFailed" type="button" class="link-button" @click="opponent = 4">Chuyển sang cấp 4</button>
+    </p>
     <p class="info">
       Nước thứ {{ position.fullmoveNumber }}
       <template v-if="last"> · vừa đi {{ moveToUci(last) }}</template>
@@ -352,6 +409,16 @@ h1 {
 .error {
   margin: 0;
   color: #b71c1c;
+}
+.link-button {
+  font: inherit;
+  margin-left: 6px;
+  padding: 2px 10px;
+  border: 1px solid #b71c1c;
+  border-radius: 6px;
+  background: #fff;
+  color: #b71c1c;
+  cursor: pointer;
 }
 .credits {
   margin-top: 8px;
