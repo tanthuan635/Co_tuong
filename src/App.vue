@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
 import BoardView from './components/BoardView.vue'
-import { moveToUci } from './core/fen'
+import FenPanel from './components/FenPanel.vue'
+import { moveToUci, toFen } from './core/fen'
 import { createGame, currentPosition, gameResult, lastMove, playMove, undo, type Game } from './core/game'
 import { findKing, isInCheck, legalMovesFrom } from './core/rules'
 import type { Color, Square } from './core/types'
@@ -64,6 +65,23 @@ function onNewGame() {
   game.value = createGame()
   selected.value = null
 }
+
+// ---- Công cụ dev: nhập/xuất FEN ----
+const isDev = import.meta.env.DEV
+const fenPanel = ref<InstanceType<typeof FenPanel> | null>(null)
+const currentFen = computed(() => toFen(position.value))
+
+function onLoadFen(fen: string) {
+  try {
+    const g = createGame(fen)
+    const board = currentPosition(g).board
+    if (!findKing(board, 'red') || !findKing(board, 'black')) throw new Error('Thiếu tướng')
+    game.value = g
+    selected.value = null
+  } catch (e) {
+    fenPanel.value?.setError(e instanceof Error ? e.message : String(e))
+  }
+}
 </script>
 
 <template>
@@ -99,6 +117,8 @@ function onNewGame() {
       Nước thứ {{ position.fullmoveNumber }}
       <template v-if="last"> · vừa đi {{ moveToUci(last) }}</template>
     </p>
+
+    <FenPanel v-if="isDev" ref="fenPanel" :fen="currentFen" @load="onLoadFen" />
   </main>
 </template>
 
