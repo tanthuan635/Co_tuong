@@ -1,0 +1,13 @@
+node_modules
+dist
+.vercel
+*.local
+.DS_Store
+coverage
+*.log
+.env
+.env.*
+.vscode/*
+!.vscode/extensions.json
+.idea
+Thumbs.db
