@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import BoardView from './components/BoardView.vue'
 import FenPanel from './components/FenPanel.vue'
-import { moveToUci, toFen } from './core/fen'
+import { moveToUci, toFen, uciToMove } from './core/fen'
 import { createGame, currentPosition, gameResult, lastMove, playMove, undo, type Game } from './core/game'
 import { findKing, isInCheck, legalMovesFrom } from './core/rules'
-import type { Color, Square } from './core/types'
+import { opposite, type Color, type Square } from './core/types'
+import { LEVELS } from './engine/levels'
+import { MinimaxEngine } from './engine/minimax/MinimaxEngine'
+import { NO_MOVE, type SearchInfo } from './engine/types'
 
-// Bước 2: hai người chơi trên cùng một máy.
 const game = shallowRef<Game>(createGame())
 const selected = ref<Square | null>(null)
-/** Bên ngồi phía dưới bàn cờ. */
-const bottomColor = ref<Color>('red')
+/** Màu người chơi cầm (luôn ở phía dưới bàn cờ). */
+const playerColor = ref<Color>('red')
+/** 0 = hai người chơi; 1..5 = đánh với máy ở cấp tương ứng. */
+const opponent = ref<number>(1)
+
+const vsAI = computed(() => opponent.value > 0)
+const aiColor = computed(() => opposite(playerColor.value))
 
 const position = computed(() => currentPosition(game.value))
 const result = computed(() => gameResult(game.value))
@@ -24,23 +31,77 @@ const checkSquare = computed(() => (inCheck.value ? findKing(position.value.boar
 const last = computed(() => lastMove(game.value))
 
 const colorName = (c: Color) => (c === 'red' ? 'Đỏ' : 'Đen')
+/** Tên hiển thị của một bên: khi đánh với máy thì gọi là "Bạn" / "Máy". */
+const sideName = (c: Color) => (vsAI.value ? (c === playerColor.value ? 'Bạn' : 'Máy') : colorName(c))
 
 const statusText = computed(() => {
   const r = result.value
   switch (r.status) {
     case 'ongoing':
-      return `Lượt: ${colorName(position.value.turn)}`
+      if (thinking.value) return 'Máy đang nghĩ...'
+      return vsAI.value
+        ? position.value.turn === playerColor.value
+          ? `Lượt của bạn (${colorName(playerColor.value)})`
+          : 'Lượt của máy'
+        : `Lượt: ${colorName(position.value.turn)}`
     case 'checkmate':
-      return `Chiếu bí! ${colorName(r.winner)} thắng`
+      return `Chiếu bí! ${sideName(r.winner)} thắng`
     case 'stalemate':
-      return `${colorName(position.value.turn)} hết nước đi. ${colorName(r.winner)} thắng`
+      return `${sideName(position.value.turn)} hết nước đi. ${sideName(r.winner)} thắng`
     case 'draw':
       return r.reason === 'repetition' ? 'Hoà: lặp lại cùng thế cờ 3 lần' : 'Hoà: 50 nước không ăn quân'
   }
 })
 
+// ---- Máy đánh ----
+
+const engine = new MinimaxEngine()
+onBeforeUnmount(() => engine.dispose())
+
+const thinking = ref(false)
+const engineError = ref('')
+const lastInfo = ref<SearchInfo | null>(null)
+/** Mỗi lần yêu cầu máy nghĩ có một mã riêng; kết quả cũ (sau undo, ván mới...) bị bỏ qua. */
+let requestToken = 0
+/** Máy nghĩ quá nhanh thì vẫn chờ tối thiểu chừng này để người chơi kịp thấy nước của mình. */
+const MIN_THINK_MS = 350
+
+const isAITurn = computed(() => vsAI.value && !isOver.value && position.value.turn === aiColor.value)
+const boardLocked = computed(() => isOver.value || thinking.value || isAITurn.value)
+
+async function askEngine() {
+  const token = ++requestToken
+  const requested = game.value
+  thinking.value = true
+  engineError.value = ''
+  try {
+    const started = performance.now()
+    const uci = await engine.getBestMove(toFen(currentPosition(requested)), { level: opponent.value })
+    const wait = MIN_THINK_MS - (performance.now() - started)
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+    if (token !== requestToken || game.value !== requested) return
+    lastInfo.value = engine.lastInfo
+    if (uci !== NO_MOVE) game.value = playMove(requested, uciToMove(uci))
+  } catch (e) {
+    if (token !== requestToken) return
+    const msg = e instanceof Error ? e.message : String(e)
+    if (msg !== 'stopped') engineError.value = `Lỗi engine: ${msg}`
+  } finally {
+    if (token === requestToken) thinking.value = false
+  }
+}
+
+/** Huỷ lượt nghĩ đang chạy (khi đi lại, ván mới, đổi cấp/màu). */
+function cancelThinking() {
+  requestToken++
+  thinking.value = false
+  engine.stop()
+}
+
+// ---- Thao tác của người chơi ----
+
 function onSquareClick(sq: Square) {
-  if (isOver.value) return
+  if (boardLocked.value) return
 
   // Bấm vào ô đi được -> đi quân
   const move = selectedMoves.value.find((m) => m.to.row === sq.row && m.to.col === sq.col)
@@ -56,15 +117,54 @@ function onSquareClick(sq: Square) {
   selected.value = piece && piece.color === position.value.turn && !reselect ? sq : null
 }
 
+/** Khi đánh với máy: đi lại tới lượt mình gần nhất (thường là 2 nửa nước). */
+const undoPlies = computed(() => (vsAI.value && position.value.turn === playerColor.value ? 2 : 1))
+const canUndo = computed(() => {
+  if (thinking.value) return false
+  const n = game.value.moves.length
+  // Cầm Đen mà máy mới đi nước đầu tiên thì chưa có gì để đi lại
+  return vsAI.value ? n >= undoPlies.value : n > 0
+})
+
 function onUndo() {
-  game.value = undo(game.value)
+  if (!canUndo.value) return
+  game.value = undo(game.value, undoPlies.value)
   selected.value = null
 }
 
 function onNewGame() {
+  cancelThinking()
   game.value = createGame()
   selected.value = null
+  lastInfo.value = null
 }
+
+function choosePlayerColor(c: Color) {
+  if (c === playerColor.value) return
+  playerColor.value = c
+  selected.value = null
+  // Đổi màu khi đánh với máy thì bắt đầu ván mới cho rõ ràng
+  if (vsAI.value) onNewGame()
+}
+
+// Đổi cấp giữa ván: huỷ lượt nghĩ cũ (watcher bên dưới sẽ cho máy nghĩ lại với cấp mới).
+// Phải khai báo trước watcher kích hoạt máy để chạy trước trong cùng một lượt cập nhật.
+watch(opponent, () => {
+  cancelThinking()
+  selected.value = null
+})
+
+// Tới lượt máy thì cho máy nghĩ. Theo dõi cả game để bắt trường hợp ván mới / undo
+// mà isAITurn không đổi giá trị (ví dụ máy cầm Đỏ và bấm Ván mới).
+watch(
+  [isAITurn, game, opponent],
+  () => {
+    if (isAITurn.value && !thinking.value) void askEngine()
+  },
+  { immediate: true },
+)
+
+const levelLabel = computed(() => LEVELS.find((l) => l.level === opponent.value)?.label ?? '')
 
 // ---- Công cụ dev: nhập/xuất FEN ----
 const isDev = import.meta.env.DEV
@@ -76,6 +176,7 @@ function onLoadFen(fen: string) {
     const g = createGame(fen)
     const board = currentPosition(g).board
     if (!findKing(board, 'red') || !findKing(board, 'black')) throw new Error('Thiếu tướng')
+    cancelThinking()
     game.value = g
     selected.value = null
   } catch (e) {
@@ -88,34 +189,54 @@ function onLoadFen(fen: string) {
   <main class="app">
     <h1>Cờ Tướng</h1>
 
-    <div class="status" :class="{ over: isOver }">
+    <div class="setup">
+      <label>
+        Đối thủ:
+        <select v-model.number="opponent">
+          <option :value="0">Hai người</option>
+          <option v-for="l in LEVELS" :key="l.level" :value="l.level" :disabled="l.engine !== 'minimax'">
+            Máy cấp {{ l.level }} ({{ l.label }}){{ l.engine !== 'minimax' ? ' · sắp có' : '' }}
+          </option>
+        </select>
+      </label>
+      <div class="side-picker" role="group" aria-label="Cầm quân">
+        <span>Cầm quân:</span>
+        <button type="button" :class="{ active: playerColor === 'red' }" @click="choosePlayerColor('red')">Đỏ</button>
+        <button type="button" :class="{ active: playerColor === 'black' }" @click="choosePlayerColor('black')">
+          Đen
+        </button>
+      </div>
+    </div>
+
+    <div class="status" :class="{ over: isOver, thinking }">
       <span>{{ statusText }}</span>
       <span v-if="!isOver && inCheck" class="check-badge">Chiếu!</span>
     </div>
 
-    <BoardView
-      :board="position.board"
-      :selected="selected"
-      :targets="targets"
-      :last-move="last"
-      :check-square="checkSquare"
-      :flipped="bottomColor === 'black'"
-      @square-click="onSquareClick"
-    />
-
-    <div class="controls">
-      <button type="button" :disabled="game.moves.length === 0" @click="onUndo">Đi lại</button>
-      <button type="button" @click="onNewGame">Ván mới</button>
-      <div class="side-picker" role="group" aria-label="Cầm quân">
-        <span>Cầm quân:</span>
-        <button type="button" :class="{ active: bottomColor === 'red' }" @click="bottomColor = 'red'">Đỏ</button>
-        <button type="button" :class="{ active: bottomColor === 'black' }" @click="bottomColor = 'black'">Đen</button>
-      </div>
+    <div class="board-wrap" :class="{ locked: thinking }">
+      <BoardView
+        :board="position.board"
+        :selected="selected"
+        :targets="targets"
+        :last-move="last"
+        :check-square="checkSquare"
+        :flipped="playerColor === 'black'"
+        @square-click="onSquareClick"
+      />
     </div>
 
+    <div class="controls">
+      <button type="button" :disabled="!canUndo" @click="onUndo">Đi lại</button>
+      <button type="button" @click="onNewGame">Ván mới</button>
+    </div>
+
+    <p v-if="engineError" class="error">{{ engineError }}</p>
     <p class="info">
       Nước thứ {{ position.fullmoveNumber }}
       <template v-if="last"> · vừa đi {{ moveToUci(last) }}</template>
+      <template v-if="vsAI && lastInfo">
+        · máy cấp {{ opponent }} ({{ levelLabel }}): độ sâu {{ lastInfo.depth }}, {{ (lastInfo.timeMs / 1000).toFixed(2) }}s
+      </template>
     </p>
 
     <FenPanel v-if="isDev" ref="fenPanel" :fen="currentFen" @load="onLoadFen" />
@@ -139,6 +260,17 @@ body {
 h1 {
   margin: 0;
 }
+.setup {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px 20px;
+}
+.setup select {
+  font: inherit;
+  padding: 4px 6px;
+}
 .status {
   display: flex;
   align-items: center;
@@ -149,6 +281,9 @@ h1 {
 }
 .status.over {
   color: #8a1c1c;
+}
+.status.thinking {
+  color: #1565c0;
 }
 .check-badge {
   background: #c62828;
@@ -162,6 +297,12 @@ h1 {
     transform: scale(1.15);
   }
 }
+.board-wrap.locked {
+  cursor: progress;
+}
+.board-wrap.locked .cell {
+  cursor: progress;
+}
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -169,7 +310,8 @@ h1 {
   align-items: center;
   gap: 8px;
 }
-.controls button {
+.controls button,
+.side-picker button {
   font: inherit;
   padding: 6px 14px;
   border: 1px solid #8a6a43;
@@ -186,7 +328,6 @@ h1 {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: 8px;
 }
 .side-picker button.active {
   background: #5b3a1a;
@@ -196,5 +337,10 @@ h1 {
   margin: 0;
   font-size: 0.9rem;
   opacity: 0.8;
+  text-align: center;
+}
+.error {
+  margin: 0;
+  color: #b71c1c;
 }
 </style>
