@@ -274,6 +274,30 @@ export class EngineBoard {
     this.side = (this.side ^ 1) as Side
   }
 
+  /** Nước "bỏ lượt" cho null-move pruning: chỉ đổi bên đi. */
+  makeNull(): void {
+    this.side = (this.side ^ 1) as Side
+    this.hashLo ^= ZOBRIST_SIDE_LO
+    this.hashHi ^= ZOBRIST_SIDE_HI
+  }
+
+  unmakeNull(): void {
+    this.makeNull()
+  }
+
+  /** Bên đang đi còn quân mạnh (xe/mã/pháo) không; tránh null-move ở tàn cuộc dễ bị zugzwang. */
+  hasMajorPieces(side: Side = this.side): boolean {
+    const bit = side << 3
+    for (let s = 0; s < NB_SQ; s++) {
+      const p = this.sq[s]!
+      if (p && (p & 8) === bit) {
+        const t = p & 7
+        if (t === CHARIOT || t === HORSE || t === CANNON) return true
+      }
+    }
+    return false
+  }
+
   /** Ô `s` có bị bên `by` tấn công không. Chỉ dùng cho ô tướng (gồm luật lộ mặt tướng). */
   isAttacked(s: number, by: Side): boolean {
     const sq = this.sq
