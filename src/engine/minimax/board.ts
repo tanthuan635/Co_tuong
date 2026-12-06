@@ -22,6 +22,8 @@ export type Side = 0 | 1
 
 export const BLACK_BIT = 8
 export const NB_SQ = 90
+/** Số nửa nước tối đa trong lịch sử (ván đấu + độ sâu search). */
+const MAX_HISTORY = 8192
 
 const TYPE_CODE: Record<PieceType, number> = {
   king: KING,
@@ -200,6 +202,14 @@ export class EngineBoard {
   /** Điểm vật chất + vị trí, góc nhìn Đỏ, cập nhật dần trong make/unmake. */
   psq = 0
 
+  // Lịch sử hash các thế cờ trước thế hiện tại (cả nước của ván lẫn nước trong cây search),
+  // dùng để phát hiện lặp lại. histIrr[i] = chỉ số nhỏ nhất còn so sánh được kể từ thế i
+  // (nước ăn quân không thể đảo ngược nên thế trước đó không bao giờ lặp lại được).
+  private readonly histLo = new Int32Array(MAX_HISTORY)
+  private readonly histHi = new Int32Array(MAX_HISTORY)
+  private readonly histIrr = new Int32Array(MAX_HISTORY)
+  private histLen = 0
+
   static fromFen(fen: string): EngineBoard {
     const pos = parseFen(fen)
     const b = new EngineBoard()
@@ -236,6 +246,11 @@ export class EngineBoard {
     const sq = this.sq
     const p = sq[from]!
     const cap = sq[to]!
+    const h = this.histLen
+    this.histLo[h] = this.hashLo
+    this.histHi[h] = this.hashHi
+    this.histIrr[h] = cap ? h + 1 : h === 0 ? 0 : this.histIrr[h - 1]!
+    this.histLen = h + 1
     let lo = this.hashLo ^ ZOBRIST_LO[p * NB_SQ + from]! ^ ZOBRIST_LO[p * NB_SQ + to]! ^ ZOBRIST_SIDE_LO
     let hi = this.hashHi ^ ZOBRIST_HI[p * NB_SQ + from]! ^ ZOBRIST_HI[p * NB_SQ + to]! ^ ZOBRIST_SIDE_HI
     this.psq += PSQ[p * NB_SQ + to]! - PSQ[p * NB_SQ + from]!
@@ -254,6 +269,7 @@ export class EngineBoard {
   }
 
   unmakeMove(m: number, cap: number): void {
+    this.histLen--
     const from = m & 127
     const to = m >> 7
     const sq = this.sq
@@ -272,6 +288,20 @@ export class EngineBoard {
     sq[to] = cap
     if ((p & 7) === KING) this.kingSq[p >> 3] = from
     this.side = (this.side ^ 1) as Side
+  }
+
+  /**
+   * Thế cờ hiện tại đã từng xuất hiện (cùng bên đi) kể từ nước ăn quân gần nhất chưa.
+   * Chỉ so các thế cách nhau số chẵn nửa nước, vì hash có chứa bên đi.
+   */
+  isRepetition(): boolean {
+    const n = this.histLen
+    if (n < 4) return false
+    const lo = this.hashLo
+    const hi = this.hashHi
+    const stop = this.histIrr[n - 1]!
+    for (let i = n - 4; i >= stop; i -= 2) if (this.histLo[i] === lo && this.histHi[i] === hi) return true
+    return false
   }
 
   /** Nước "bỏ lượt" cho null-move pruning: chỉ đổi bên đi. */

@@ -5,7 +5,8 @@
 //
 // Code thuần TS, không phụ thuộc DOM/Worker, nên test trực tiếp được trong Vitest.
 
-import { EngineBoard, moveFrom, moveTo, type Side } from './board'
+import type { GameRequest } from '../types'
+import { EngineBoard, encodeMove, moveFrom, moveTo, type Side } from './board'
 import { PIECE_VALUE } from './eval'
 
 export const MATE = 30000
@@ -63,6 +64,25 @@ export function clearTT(): void {
 const FILES = 'abcdefghi'
 export const sqToUci = (s: number): string => `${FILES[s % 9]}${10 - ((s / 9) | 0)}`
 export const moveToUciStr = (m: number): string => sqToUci(moveFrom(m)) + sqToUci(moveTo(m))
+
+/** "h3e3" -> nước đi mã hoá của EngineBoard. */
+export function uciToEngineMove(uci: string): number {
+  const m = /^([a-i])(10|[1-9])([a-i])(10|[1-9])$/.exec(uci.trim())
+  if (!m) throw new Error(`Nước đi UCI không hợp lệ: "${uci}"`)
+  const sq = (file: string, rank: string) => (10 - Number(rank)) * 9 + FILES.indexOf(file)
+  return encodeMove(sq(m[1]!, m[2]!), sq(m[3]!, m[4]!))
+}
+
+/** Dựng bàn cờ từ thế bắt đầu + các nước đã đi (lịch sử hash được ghi lại để phát hiện lặp nước). */
+export function boardFromGame(game: GameRequest): EngineBoard {
+  const b = EngineBoard.fromFen(game.startFen)
+  for (const uci of game.moves) {
+    const m = uciToEngineMove(uci)
+    if (!b.sq[moveFrom(m)]) throw new Error(`Không có quân để đi "${uci}"`)
+    b.makeMove(m)
+  }
+  return b
+}
 
 class Stopped extends Error {}
 
@@ -123,6 +143,10 @@ class Searcher {
   negamax(depth: number, alpha: number, beta: number, ply: number, allowNull: boolean): number {
     const b = this.b
     this.checkTime()
+
+    // Lặp lại thế cờ cũ (trong ván hoặc trong cây search) => coi như hoà.
+    // Nhờ vậy khi đang hơn, máy không đi lặp để rồi bị xử hoà; khi đang thua thì ngược lại.
+    if (ply > 0 && b.isRepetition()) return 0
 
     const side = b.side
     const inCheck = b.inCheck(side)
@@ -273,10 +297,10 @@ class Searcher {
   }
 }
 
-/** Tìm nước đi tốt nhất cho thế cờ FEN. */
-export function searchBestMove(fen: string, params: SearchParams): SearchResult {
+/** Tìm nước đi tốt nhất. Nhận FEN, hoặc thế bắt đầu + các nước đã đi (để tránh lặp nước). */
+export function searchBestMove(game: string | GameRequest, params: SearchParams): SearchResult {
   const t0 = performance.now()
-  const b = EngineBoard.fromFen(fen)
+  const b = boardFromGame(typeof game === 'string' ? { startFen: game, moves: [] } : game)
   const rootMoves = b.legalMoves()
   const done = (move: number, score: number, depth: number, nodes: number): SearchResult => ({
     move: move ? moveToUciStr(move) : null,

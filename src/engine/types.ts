@@ -1,6 +1,14 @@
 // Interface chung cho mọi AI. Phần game chỉ làm việc với interface này,
 // không cần biết đối thủ là minimax tự viết hay Fairy-Stockfish.
-// Vị trí truyền vào bằng FEN, nước đi trả về dạng UCI ("h3e3").
+// Vị trí truyền vào bằng FEN bắt đầu + danh sách nước đã đi (UCI), giống lệnh
+// "position fen ... moves ..." của UCI; nhờ có lịch sử, engine tránh được hoà do lặp nước.
+// Nước đi trả về dạng UCI ("h3e3").
+
+/** Ván đấu gửi cho engine: thế bắt đầu + các nước đã đi. */
+export interface GameRequest {
+  startFen: string
+  moves: string[]
+}
 
 export interface SearchOptions {
   level: number // 1..5
@@ -10,7 +18,7 @@ export interface SearchOptions {
 export interface Engine {
   readonly name: string
   init(): Promise<void>
-  getBestMove(fen: string, opts: SearchOptions): Promise<string>
+  getBestMove(game: GameRequest, opts: SearchOptions): Promise<string>
   stop(): void
   dispose(): void
 }
@@ -29,7 +37,7 @@ export const NO_MOVE = '(none)'
 // Giao thức message giữa main thread và Web Worker
 export type WorkerRequest =
   | { type: 'init' }
-  | { type: 'search'; id: number; fen: string; opts: SearchOptions }
+  | { type: 'search'; id: number; game: GameRequest; opts: SearchOptions }
   | { type: 'stop' }
 
 export type WorkerResponse =

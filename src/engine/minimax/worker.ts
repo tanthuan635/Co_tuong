@@ -21,7 +21,7 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       try {
         const params = paramsForLevel(req.opts.level)
         if (req.opts.movetimeMs) params.timeLimitMs = req.opts.movetimeMs
-        const r = searchBestMove(req.fen, params)
+        const r = searchBestMove(req.game, params)
         post({
           type: 'bestmove',
           id: req.id,

@@ -41,6 +41,7 @@ src/
 - **FEN:** theo chuẩn Fairy-Stockfish (`k a b n r c p`, `w` là lượt Đỏ). **Nước đi giữa game và engine luôn ở dạng UCI** (`h3e3`, hàng 1–10, hàng 1 ở phía Đỏ).
 - `core/` không được import gì từ Vue, `components/` hay `engine/`.
 - Mọi AI đều implement interface `Engine` trong `engine/types.ts`. UI chỉ gọi qua interface này.
+- `getBestMove` nhận `{ startFen, moves }` (thế bắt đầu + các nước UCI đã đi, như `position fen ... moves ...` của UCI), để engine biết lịch sử ván và tránh hoà do lặp nước.
 - AI không bao giờ chạy trên main thread.
 
 ## Luật cờ cần đúng (dễ sai)

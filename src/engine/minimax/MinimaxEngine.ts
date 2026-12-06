@@ -1,6 +1,6 @@
 // Engine minimax chạy trong Web Worker (không bao giờ chạy trên main thread).
 
-import type { Engine, SearchInfo, SearchOptions, WorkerRequest, WorkerResponse } from '../types'
+import type { Engine, GameRequest, SearchInfo, SearchOptions, WorkerRequest, WorkerResponse } from '../types'
 
 interface Pending {
   resolve: (move: string) => void
@@ -44,12 +44,12 @@ export class MinimaxEngine implements Engine {
     return this.ready
   }
 
-  async getBestMove(fen: string, opts: SearchOptions): Promise<string> {
+  async getBestMove(game: GameRequest, opts: SearchOptions): Promise<string> {
     await this.init()
     const id = this.nextId++
     return new Promise<string>((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
-      this.send({ type: 'search', id, fen, opts })
+      this.send({ type: 'search', id, game, opts })
     })
   }
 

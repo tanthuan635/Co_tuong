@@ -76,7 +76,8 @@ async function askEngine() {
   engineError.value = ''
   try {
     const started = performance.now()
-    const uci = await engine.getBestMove(toFen(currentPosition(requested)), { level: opponent.value })
+    const request = { startFen: toFen(requested.positions[0]!), moves: requested.moves.map(moveToUci) }
+    const uci = await engine.getBestMove(request, { level: opponent.value })
     const wait = MIN_THINK_MS - (performance.now() - started)
     if (wait > 0) await new Promise((r) => setTimeout(r, wait))
     if (token !== requestToken || game.value !== requested) return
