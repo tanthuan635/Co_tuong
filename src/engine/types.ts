@@ -15,6 +15,17 @@ export interface Engine {
   dispose(): void
 }
 
+/** Thông tin thêm về lần tìm nước (để hiển thị/đo đạc, không bắt buộc). */
+export interface SearchInfo {
+  depth: number
+  score: number
+  nodes: number
+  timeMs: number
+}
+
+/** Nước đi trả về khi không còn nước hợp lệ (theo quy ước UCI). */
+export const NO_MOVE = '(none)'
+
 // Giao thức message giữa main thread và Web Worker
 export type WorkerRequest =
   | { type: 'init' }
@@ -23,5 +34,5 @@ export type WorkerRequest =
 
 export type WorkerResponse =
   | { type: 'ready' }
-  | { type: 'bestmove'; id: number; move: string }
+  | { type: 'bestmove'; id: number; move: string; info?: SearchInfo }
   | { type: 'error'; id?: number; message: string }
