@@ -241,6 +241,15 @@ function onLoadFen(fen: string) {
     </p>
 
     <FenPanel v-if="isDev" ref="fenPanel" :fen="currentFen" @load="onLoadFen" />
+
+    <footer class="credits">
+      Phát hành theo giấy phép GPL-3.0. Cấp 5 dùng engine
+      <a href="https://github.com/fairy-stockfish/Fairy-Stockfish" target="_blank" rel="noopener">Fairy-Stockfish</a>
+      (bản WASM:
+      <a href="https://github.com/fairy-stockfish/fairy-stockfish.wasm" target="_blank" rel="noopener">mã nguồn</a>,
+      <a href="/engine/Copying.txt" target="_blank">giấy phép</a>,
+      <a href="/engine/AUTHORS" target="_blank">tác giả</a>).
+    </footer>
   </main>
 </template>
 
@@ -343,5 +352,15 @@ h1 {
 .error {
   margin: 0;
   color: #b71c1c;
+}
+.credits {
+  margin-top: 8px;
+  max-width: 560px;
+  font-size: 0.75rem;
+  opacity: 0.7;
+  text-align: center;
+}
+.credits a {
+  color: inherit;
 }
 </style>
