@@ -11,7 +11,8 @@
     "test:run": "vitest run",
     "typecheck": "vue-tsc --noEmit",
     "match:levels": "vitest run --mode match src/engine/minimax/match.test.ts",
-    "postinstall": "node scripts/copy-engine.mjs"
+    "postinstall": "node scripts/copy-engine.mjs",
+    "match:fairy": "vitest run --mode match src/engine/fairy/fairy-match.test.ts"
   },
   "dependencies": {
     "fairy-stockfish-nnue.wasm": "1.1.12",
