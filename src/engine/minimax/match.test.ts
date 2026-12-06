@@ -7,9 +7,9 @@ import { playMatch, type MoveTimes } from './match'
 
 const ENABLED = import.meta.env.MODE === 'match'
 
-function report(strong: number, weak: number) {
+async function report(strong: number, weak: number) {
   const times: MoveTimes = {}
-  const s = playMatch(strong, weak, times)
+  const s = await playMatch(strong, weak, times)
   const lines = [
     `=== Cấp ${strong} vs cấp ${weak}: ${s.strongWins} thắng / ${s.draws} hoà / ${s.weakWins} thua (theo góc nhìn cấp ${strong})`,
     ...s.games.map(
@@ -31,8 +31,8 @@ describe.runIf(ENABLED)('Đấu cặp các cấp minimax', () => {
     [3, 2],
     [4, 3],
   ] as const) {
-    it(`${strong} vs ${weak}`, { timeout: 3 * 60 * 60 * 1000 }, () => {
-      const s = report(strong, weak)
+    it(`${strong} vs ${weak}`, { timeout: 3 * 60 * 60 * 1000 }, async () => {
+      const s = await report(strong, weak)
       expect(s.strongWins).toBeGreaterThan(s.weakWins)
     })
   }

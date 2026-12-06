@@ -1,10 +1,10 @@
-// Cho hai cấp minimax đấu với nhau (chạy đồng bộ, dùng để đo sức mạnh, không dùng trong app).
+// Cho hai cấp minimax đấu với nhau (dùng để đo sức mạnh, không dùng trong app).
 
 import { START_FEN, moveToUci, uciToMove } from '../../core/fen'
 import { createGame, currentPosition, gameResult, playMove } from '../../core/game'
 import type { Color } from '../../core/types'
 import { paramsForLevel } from './params'
-import { searchBestMove, seededRng } from './search'
+import { clearTT, searchBestMove, seededRng } from './search'
 
 /** Khai cuộc mở đầu (nước Đỏ + nước Đen) để các ván không giống hệt nhau. */
 export const OPENINGS: string[][] = [
@@ -27,14 +27,17 @@ export interface MoveTimes {
   [level: number]: number[]
 }
 
-export function playGame(
+/** Nhả luồng giữa các nước để test runner không bị treo khi một ván chạy lâu. */
+const yieldToRunner = () => new Promise<void>((r) => setTimeout(r, 0))
+
+export async function playGame(
   red: number,
   black: number,
   opening: string[],
   seed: number,
   times: MoveTimes,
   maxPlies = 300,
-): GameRecord {
+): Promise<GameRecord> {
   const rng = seededRng(seed)
   let game = createGame(START_FEN)
   for (const uci of opening) game = playMove(game, uciToMove(uci))
@@ -47,6 +50,10 @@ export function playGame(
       return { red, black, winner, reason, plies: game.moves.length }
     }
     const level = currentPosition(game).turn === 'red' ? red : black
+    // Hai cấp chạy chung một tiến trình nên phải xoá bảng hoán vị trước mỗi nước,
+    // nếu không cấp yếu sẽ đọc được kết quả tìm sâu của cấp mạnh.
+    clearTT()
+    await yieldToRunner()
     const r = searchBestMove(
       { startFen: START_FEN, moves: game.moves.map(moveToUci) },
       paramsForLevel(level, { rng }),
@@ -67,12 +74,17 @@ export interface MatchSummary {
 }
 
 /** Cấp `strong` đấu cấp `weak`, mỗi khai cuộc 2 ván đổi màu. */
-export function playMatch(strong: number, weak: number, times: MoveTimes, openings = OPENINGS): MatchSummary {
+export async function playMatch(
+  strong: number,
+  weak: number,
+  times: MoveTimes,
+  openings = OPENINGS,
+): Promise<MatchSummary> {
   const games: GameRecord[] = []
-  openings.forEach((opening, i) => {
-    games.push(playGame(strong, weak, opening, 1000 + i * 2, times))
-    games.push(playGame(weak, strong, opening, 1001 + i * 2, times))
-  })
+  for (const [i, opening] of openings.entries()) {
+    games.push(await playGame(strong, weak, opening, 1000 + i * 2, times))
+    games.push(await playGame(weak, strong, opening, 1001 + i * 2, times))
+  }
   const winnerLevel = (g: GameRecord) => (g.winner === null ? null : g.winner === 'red' ? g.red : g.black)
   return {
     strong,
