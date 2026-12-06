@@ -1,15 +1,34 @@
 <script setup lang="ts">
-import type { Board, Piece, Square } from '../core/types'
+import { computed } from 'vue'
+import type { Board, Move, Piece, Square } from '../core/types'
 
-defineProps<{ board: Board; selected: Square | null }>()
+const props = withDefaults(
+  defineProps<{
+    board: Board
+    selected?: Square | null
+    /** Ô đích của các nước hợp lệ từ quân đang chọn. */
+    targets?: Square[]
+    lastMove?: Move | null
+    /** Ô của tướng đang bị chiếu. */
+    checkSquare?: Square | null
+    /** true: Đen ở dưới (người chơi cầm Đen). */
+    flipped?: boolean
+  }>(),
+  { selected: null, targets: () => [], lastMove: null, checkSquare: null, flipped: false },
+)
 const emit = defineEmits<{ squareClick: [sq: Square] }>()
 
 const CELL = 60
 const PAD = 40
 const W = PAD * 2 + CELL * 8
 const H = PAD * 2 + CELL * 9
-const x = (col: number) => PAD + col * CELL
-const y = (row: number) => PAD + row * CELL
+
+// Toạ độ vẽ: lật bàn thì đảo cả hàng lẫn cột (xoay 180°).
+const x = (col: number) => PAD + (props.flipped ? 8 - col : col) * CELL
+const y = (row: number) => PAD + (props.flipped ? 9 - row : row) * CELL
+// Lưới đối xứng nên vẽ theo toạ độ màn hình, không cần lật.
+const gx = (col: number) => PAD + col * CELL
+const gy = (row: number) => PAD + row * CELL
 
 const LABELS: Record<Piece['color'], Record<Piece['type'], string>> = {
   red: { king: '帥', advisor: '仕', elephant: '相', horse: '傌', chariot: '俥', cannon: '炮', pawn: '兵' },
@@ -18,48 +37,86 @@ const LABELS: Record<Piece['color'], Record<Piece['type'], string>> = {
 
 const rows = Array.from({ length: 10 }, (_, i) => i)
 const cols = Array.from({ length: 9 }, (_, i) => i)
+
+const same = (a: Square | null | undefined, r: number, c: number) => !!a && a.row === r && a.col === c
+
+const targetMarks = computed(() =>
+  props.targets.map((t) => ({ ...t, capture: !!props.board[t.row]?.[t.col] })),
+)
 </script>
 
 <template>
-  <svg :viewBox="`0 0 ${W} ${H}`" class="board">
+  <svg :viewBox="`0 0 ${W} ${H}`" class="board" role="grid" aria-label="Bàn cờ tướng">
     <rect x="0" y="0" :width="W" :height="H" fill="#e8c88a" rx="8" />
 
     <!-- Hàng ngang -->
-    <line v-for="r in rows" :key="'h' + r" :x1="x(0)" :x2="x(8)" :y1="y(r)" :y2="y(r)" class="grid" />
+    <line v-for="r in rows" :key="'h' + r" :x1="gx(0)" :x2="gx(8)" :y1="gy(r)" :y2="gy(r)" class="grid" />
     <!-- Cột dọc (bị ngắt ở sông, trừ 2 cột biên) -->
     <template v-for="c in cols" :key="'v' + c">
-      <line v-if="c === 0 || c === 8" :x1="x(c)" :x2="x(c)" :y1="y(0)" :y2="y(9)" class="grid" />
+      <line v-if="c === 0 || c === 8" :x1="gx(c)" :x2="gx(c)" :y1="gy(0)" :y2="gy(9)" class="grid" />
       <template v-else>
-        <line :x1="x(c)" :x2="x(c)" :y1="y(0)" :y2="y(4)" class="grid" />
-        <line :x1="x(c)" :x2="x(c)" :y1="y(5)" :y2="y(9)" class="grid" />
+        <line :x1="gx(c)" :x2="gx(c)" :y1="gy(0)" :y2="gy(4)" class="grid" />
+        <line :x1="gx(c)" :x2="gx(c)" :y1="gy(5)" :y2="gy(9)" class="grid" />
       </template>
     </template>
     <!-- Cung tướng -->
-    <line :x1="x(3)" :y1="y(0)" :x2="x(5)" :y2="y(2)" class="grid" />
-    <line :x1="x(5)" :y1="y(0)" :x2="x(3)" :y2="y(2)" class="grid" />
-    <line :x1="x(3)" :y1="y(7)" :x2="x(5)" :y2="y(9)" class="grid" />
-    <line :x1="x(5)" :y1="y(7)" :x2="x(3)" :y2="y(9)" class="grid" />
+    <line :x1="gx(3)" :y1="gy(0)" :x2="gx(5)" :y2="gy(2)" class="grid" />
+    <line :x1="gx(5)" :y1="gy(0)" :x2="gx(3)" :y2="gy(2)" class="grid" />
+    <line :x1="gx(3)" :y1="gy(7)" :x2="gx(5)" :y2="gy(9)" class="grid" />
+    <line :x1="gx(5)" :y1="gy(7)" :x2="gx(3)" :y2="gy(9)" class="grid" />
     <!-- Sông -->
-    <text :x="x(2)" :y="y(4.5) + 8" class="river">楚 河</text>
-    <text :x="x(6)" :y="y(4.5) + 8" class="river">漢 界</text>
+    <text :x="gx(2)" :y="gy(4.5) + 8" class="river">楚 河</text>
+    <text :x="gx(6)" :y="gy(4.5) + 8" class="river">漢 界</text>
+
+    <!-- Nước vừa đi: đánh dấu ô xuất phát và ô đến -->
+    <template v-if="lastMove">
+      <circle :cx="x(lastMove.from.col)" :cy="y(lastMove.from.row)" :r="CELL * 0.16" class="last-from" />
+      <rect
+        :x="x(lastMove.to.col) - CELL / 2 + 2"
+        :y="y(lastMove.to.row) - CELL / 2 + 2"
+        :width="CELL - 4"
+        :height="CELL - 4"
+        rx="6"
+        class="last-to"
+      />
+    </template>
 
     <!-- Ô bấm được + quân cờ -->
     <template v-for="r in rows" :key="'r' + r">
-      <g v-for="c in cols" :key="'c' + c" class="cell" @click="emit('squareClick', { row: r, col: c })">
+      <g
+        v-for="c in cols"
+        :key="'c' + c"
+        class="cell"
+        :data-square="`${r},${c}`"
+        @click="emit('squareClick', { row: r, col: c })"
+      >
         <circle :cx="x(c)" :cy="y(r)" :r="CELL / 2" fill="transparent" />
         <template v-if="board[r]?.[c]">
+          <circle
+            v-if="same(checkSquare, r, c)"
+            :cx="x(c)"
+            :cy="y(r)"
+            :r="CELL * 0.5"
+            class="check-glow"
+          />
           <circle
             :cx="x(c)"
             :cy="y(r)"
             :r="CELL * 0.42"
             class="piece"
-            :class="{ selected: selected?.row === r && selected?.col === c }"
+            :class="{ selected: same(selected, r, c), 'in-check': same(checkSquare, r, c) }"
           />
           <text :x="x(c)" :y="y(r) + 9" class="label" :class="board[r]![c]!.color">
             {{ LABELS[board[r]![c]!.color][board[r]![c]!.type] }}
           </text>
         </template>
       </g>
+    </template>
+
+    <!-- Ô đi được: chấm cho ô trống, vòng tròn cho nước ăn quân -->
+    <template v-for="t in targetMarks" :key="'t' + t.row + '-' + t.col">
+      <circle v-if="t.capture" :cx="x(t.col)" :cy="y(t.row)" :r="CELL * 0.46" class="target-capture" />
+      <circle v-else :cx="x(t.col)" :cy="y(t.row)" :r="CELL * 0.12" class="target-dot" />
     </template>
   </svg>
 </template>
@@ -68,6 +125,7 @@ const cols = Array.from({ length: 9 }, (_, i) => i)
 .board {
   width: min(560px, 95vw);
   user-select: none;
+  display: block;
 }
 .grid {
   stroke: #5b3a1a;
@@ -90,6 +148,14 @@ const cols = Array.from({ length: 9 }, (_, i) => i)
   stroke: #2e7d32;
   stroke-width: 4;
 }
+.piece.in-check {
+  stroke: #c62828;
+  stroke-width: 4;
+}
+.check-glow {
+  fill: rgba(198, 40, 40, 0.35);
+  pointer-events: none;
+}
 .label {
   font-size: 26px;
   font-weight: 700;
@@ -101,5 +167,30 @@ const cols = Array.from({ length: 9 }, (_, i) => i)
 }
 .label.black {
   fill: #1a1a1a;
+}
+.last-from {
+  fill: none;
+  stroke: #1565c0;
+  stroke-width: 2.5;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+.last-to {
+  fill: rgba(21, 101, 192, 0.18);
+  stroke: #1565c0;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.target-dot {
+  fill: #2e7d32;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.target-capture {
+  fill: none;
+  stroke: #2e7d32;
+  stroke-width: 4;
+  opacity: 0.85;
+  pointer-events: none;
 }
 </style>
