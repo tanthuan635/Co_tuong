@@ -2,20 +2,26 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import BoardView from './components/BoardView.vue'
 import FenPanel from './components/FenPanel.vue'
+import GameOverDialog from './components/GameOverDialog.vue'
+import MoveList from './components/MoveList.vue'
 import { moveToUci, toFen, uciToMove } from './core/fen'
 import { createGame, currentPosition, gameResult, lastMove, playMove, undo, type Game } from './core/game'
+import { movesToVietnamese } from './core/notation'
 import { findKing, isInCheck, legalMovesFrom } from './core/rules'
 import { opposite, type Color, type Square } from './core/types'
 import { LEVELS, getLevel } from './engine/levels'
 import { MinimaxEngine } from './engine/minimax/MinimaxEngine'
 import { NO_MOVE, type Engine, type SearchInfo } from './engine/types'
+import { loadSettings, saveSettings } from './settings'
 
+const saved = loadSettings()
 const game = shallowRef<Game>(createGame())
 const selected = ref<Square | null>(null)
 /** Màu người chơi cầm (luôn ở phía dưới bàn cờ). */
-const playerColor = ref<Color>('red')
+const playerColor = ref<Color>(saved.playerColor)
 /** 0 = hai người chơi; 1..5 = đánh với máy ở cấp tương ứng. */
-const opponent = ref<number>(1)
+const opponent = ref<number>(saved.opponent)
+watch([opponent, playerColor], () => saveSettings({ opponent: opponent.value, playerColor: playerColor.value }))
 
 const vsAI = computed(() => opponent.value > 0)
 const aiColor = computed(() => opposite(playerColor.value))
@@ -29,6 +35,8 @@ const selectedMoves = computed(() => (selected.value ? legalMovesFrom(position.v
 const targets = computed(() => selectedMoves.value.map((m) => m.to))
 const checkSquare = computed(() => (inCheck.value ? findKing(position.value.board, position.value.turn) : null))
 const last = computed(() => lastMove(game.value))
+/** Ký hiệu Việt của từng nước đã đi. */
+const notations = computed(() => movesToVietnamese(game.value.positions, game.value.moves))
 
 const colorName = (c: Color) => (c === 'red' ? 'Đỏ' : 'Đen')
 /** Tên hiển thị của một bên: khi đánh với máy thì gọi là "Bạn" / "Máy". */
@@ -57,6 +65,31 @@ const statusText = computed(() => {
     case 'draw':
       return r.reason === 'repetition' ? 'Hoà: lặp lại cùng thế cờ 3 lần' : 'Hoà: 50 nước không ăn quân'
   }
+})
+
+// ---- Hộp thông báo kết thúc ván ----
+
+const dialogOpen = ref(false)
+watch(isOver, (over) => (dialogOpen.value = over))
+
+const gameOverText = computed<{ title: string; detail: string; tone: 'win' | 'lose' | 'neutral' }>(() => {
+  const r = result.value
+  if (r.status === 'ongoing') return { title: '', detail: '', tone: 'neutral' }
+  if (r.status === 'draw') {
+    const detail = r.reason === 'repetition' ? 'Lặp lại cùng một thế cờ 3 lần.' : '50 nước liền không bên nào ăn quân.'
+    return { title: 'Hoà', detail, tone: 'neutral' }
+  }
+  const loser = opposite(r.winner)
+  const detail =
+    r.status === 'checkmate'
+      ? `${colorName(loser)} bị chiếu bí.`
+      : r.status === 'stalemate'
+        ? `${colorName(loser)} hết nước đi.`
+        : `${colorName(loser)} thua do chiếu mãi.`
+  if (!vsAI.value) return { title: `${colorName(r.winner)} thắng!`, detail, tone: 'neutral' }
+  return r.winner === playerColor.value
+    ? { title: 'Bạn thắng!', detail, tone: 'win' }
+    : { title: 'Bạn thua', detail, tone: 'lose' }
 })
 
 // ---- Máy đánh ----
@@ -189,6 +222,7 @@ function onUndo() {
 }
 
 function onNewGame() {
+  dialogOpen.value = false
   cancelThinking()
   game.value = createGame()
   selected.value = null
@@ -268,41 +302,61 @@ function onLoadFen(fen: string) {
       </div>
     </div>
 
-    <div class="status" :class="{ over: isOver, thinking }">
-      <span>{{ statusText }}</span>
-      <span v-if="!isOver && inCheck" class="check-badge">Chiếu!</span>
-    </div>
+    <div class="layout">
+      <div class="play">
+        <div class="status" :class="{ over: isOver, thinking }" role="status">
+          <span>{{ statusText }}</span>
+          <span v-if="!isOver && inCheck" class="check-badge">Chiếu!</span>
+        </div>
 
-    <div class="board-wrap" :class="{ locked: thinking }">
-      <BoardView
-        :board="position.board"
-        :selected="selected"
-        :targets="targets"
-        :last-move="last"
-        :check-square="checkSquare"
-        :flipped="playerColor === 'black'"
-        @square-click="onSquareClick"
+        <div class="board-wrap" :class="{ locked: thinking }">
+          <BoardView
+            :board="position.board"
+            :selected="selected"
+            :targets="targets"
+            :last-move="last"
+            :check-square="checkSquare"
+            :flipped="playerColor === 'black'"
+            @square-click="onSquareClick"
+          />
+        </div>
+
+        <div class="controls">
+          <button type="button" :disabled="!canUndo" @click="onUndo">Đi lại</button>
+          <button type="button" @click="onNewGame">Ván mới</button>
+        </div>
+
+        <p v-if="engineError" class="error">
+          {{ engineError }}
+          <button v-if="fairyFailed" type="button" class="link-button" @click="opponent = 4">Chuyển sang cấp 4</button>
+        </p>
+        <p class="info">
+          Nước thứ {{ position.fullmoveNumber }}
+          <template v-if="vsAI && lastInfo">
+            · máy cấp {{ opponent }} ({{ levelLabel }}): độ sâu {{ lastInfo.depth }},
+            {{ (lastInfo.timeMs / 1000).toFixed(2) }}s
+          </template>
+        </p>
+      </div>
+
+      <MoveList
+        class="history"
+        :notations="notations"
+        :first-turn="game.positions[0]!.turn"
+        :first-number="game.positions[0]!.fullmoveNumber"
       />
     </div>
 
-    <div class="controls">
-      <button type="button" :disabled="!canUndo" @click="onUndo">Đi lại</button>
-      <button type="button" @click="onNewGame">Ván mới</button>
-    </div>
-
-    <p v-if="engineError" class="error">
-      {{ engineError }}
-      <button v-if="fairyFailed" type="button" class="link-button" @click="opponent = 4">Chuyển sang cấp 4</button>
-    </p>
-    <p class="info">
-      Nước thứ {{ position.fullmoveNumber }}
-      <template v-if="last"> · vừa đi {{ moveToUci(last) }}</template>
-      <template v-if="vsAI && lastInfo">
-        · máy cấp {{ opponent }} ({{ levelLabel }}): độ sâu {{ lastInfo.depth }}, {{ (lastInfo.timeMs / 1000).toFixed(2) }}s
-      </template>
-    </p>
-
     <FenPanel v-if="isDev" ref="fenPanel" :fen="currentFen" @load="onLoadFen" />
+
+    <GameOverDialog
+      :open="dialogOpen"
+      :title="gameOverText.title"
+      :detail="gameOverText.detail"
+      :tone="gameOverText.tone"
+      @new-game="onNewGame"
+      @close="dialogOpen = false"
+    />
 
     <footer class="credits">
       Phát hành theo giấy phép GPL-3.0. Cấp 5 dùng engine
@@ -329,6 +383,47 @@ body {
   gap: 12px;
   padding: 16px;
 }
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) 240px;
+  gap: 16px;
+  width: 100%;
+  max-width: 820px;
+  align-items: start;
+}
+.play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.board-wrap {
+  width: 100%;
+}
+.history {
+  /* Cao bằng khoảng bàn cờ trên màn hình rộng */
+  height: min(640px, 80vh);
+  margin-top: 42px;
+}
+/* Màn hình hẹp (điện thoại, tablet dọc): lịch sử nước đi xuống dưới bàn cờ */
+@media (max-width: 860px) {
+  .app {
+    padding: 10px 8px;
+    gap: 10px;
+  }
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 560px;
+  }
+  .history {
+    height: 220px;
+    margin-top: 0;
+  }
+  h1 {
+    font-size: 1.5rem;
+  }
+}
 h1 {
   margin: 0;
 }
@@ -341,7 +436,9 @@ h1 {
 }
 .setup select {
   font: inherit;
-  padding: 4px 6px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 6px;
 }
 .status {
   display: flex;
@@ -385,7 +482,9 @@ h1 {
 .controls button,
 .side-picker button {
   font: inherit;
-  padding: 6px 14px;
+  min-height: 44px;
+  min-width: 64px;
+  padding: 6px 16px;
   border: 1px solid #8a6a43;
   border-radius: 6px;
   background: #fdf3dc;
@@ -417,6 +516,7 @@ h1 {
 }
 .link-button {
   font: inherit;
+  min-height: 36px;
   margin-left: 6px;
   padding: 2px 10px;
   border: 1px solid #b71c1c;
