@@ -30,7 +30,7 @@ export const LEVELS: LevelConfig[] = [
   { level: 2, label: 'Dễ', engine: 'minimax', depth: 3, randomness: 0.5, randomMargin: 50, timeLimitMs: 1500 },
   { level: 3, label: 'Trung bình', engine: 'minimax', depth: 6, timeLimitMs: 2500 },
   { level: 4, label: 'Khó', engine: 'minimax', timeLimitMs: 2000 },
-  { level: 5, label: 'Trùm', engine: 'fairy', skillLevel: 20, movetimeMs: 2000 },
+  { level: 5, label: 'Trùm', engine: 'fairy', skillLevel: 20, movetimeMs: 3000 },
 ]
 
 export const getLevel = (level: number): LevelConfig => {

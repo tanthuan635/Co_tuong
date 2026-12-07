@@ -83,7 +83,7 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
   | 2 | Dễ | độ sâu 3, có quiescence, 50% số nước chọn ngẫu nhiên trong khoảng 50 điểm |
   | 3 | Trung bình | độ sâu 6 |
   | 4 | Khó | không giới hạn độ sâu, giới hạn thời gian 2 giây |
-  | 5 | Trùm | Fairy-Stockfish (Bước 4) |
+  | 5 | Trùm | Fairy-Stockfish, skill 20, 3 giây/nước (Bước 4) |
 - Test: AI phải thấy được chiếu bí 1 nước, và không bỏ không quân lớn.
 
 ### Bước 4: Fairy-Stockfish (`engine/fairy/`), cấp 5
