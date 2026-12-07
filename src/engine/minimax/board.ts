@@ -209,6 +209,8 @@ export class EngineBoard {
   private readonly histHi = new Int32Array(MAX_HISTORY)
   private readonly histIrr = new Int32Array(MAX_HISTORY)
   private histLen = 0
+  /** checkFlags[i] = 1 nếu ở thế thứ i (thế hiện tại là i = histLen) bên đi đang bị chiếu. Search ghi vào. */
+  private readonly checkFlags = new Uint8Array(MAX_HISTORY + 1)
 
   static fromFen(fen: string): EngineBoard {
     const pos = parseFen(fen)
@@ -295,13 +297,41 @@ export class EngineBoard {
    * Chỉ so các thế cách nhau số chẵn nửa nước, vì hash có chứa bên đi.
    */
   isRepetition(): boolean {
+    return this.repetitionIndex() >= 0
+  }
+
+  /** Chỉ số của lần xuất hiện gần nhất của thế cờ hiện tại trong lịch sử, -1 nếu chưa lặp. */
+  repetitionIndex(): number {
     const n = this.histLen
-    if (n < 4) return false
+    if (n < 4) return -1
     const lo = this.hashLo
     const hi = this.hashHi
     const stop = this.histIrr[n - 1]!
-    for (let i = n - 4; i >= stop; i -= 2) if (this.histLo[i] === lo && this.histHi[i] === hi) return true
-    return false
+    for (let i = n - 4; i >= stop; i -= 2) if (this.histLo[i] === lo && this.histHi[i] === hi) return i
+    return -1
+  }
+
+  /** Ghi lại thế cờ hiện tại bên đi có đang bị chiếu không (dùng cho luật chiếu mãi). */
+  markCheck(inCheck: boolean): void {
+    this.checkFlags[this.histLen] = inCheck ? 1 : 0
+  }
+
+  /**
+   * Luật chiếu mãi cho chu kỳ lặp từ thế `from` (kết quả của repetitionIndex) tới thế hiện tại.
+   * Cần markCheck đã được gọi cho mọi thế trong chu kỳ, kể cả thế hiện tại.
+   * Trả về 1 nếu bên đang đi thắng (đối phương chiếu ở mọi nước), -1 nếu bên đang đi thua
+   * (chính mình chiếu ở mọi nước), 0 nếu hoà.
+   */
+  perpetualOutcome(from: number): number {
+    const n = this.histLen
+    const flags = this.checkFlags
+    // Thế n, n-2, ... do đối phương đi tới: bên đang đi bị chiếu ở đó => đối phương đã chiếu
+    let opponentAlwaysChecks = true
+    for (let k = n; k > from; k -= 2) if (!flags[k]) opponentAlwaysChecks = false
+    let selfAlwaysChecks = true
+    for (let k = n - 1; k > from; k -= 2) if (!flags[k]) selfAlwaysChecks = false
+    if (opponentAlwaysChecks === selfAlwaysChecks) return 0
+    return opponentAlwaysChecks ? 1 : -1
   }
 
   /** Nước "bỏ lượt" cho null-move pruning: chỉ đổi bên đi. */

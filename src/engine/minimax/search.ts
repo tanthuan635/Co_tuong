@@ -76,10 +76,12 @@ export function uciToEngineMove(uci: string): number {
 /** Dựng bàn cờ từ thế bắt đầu + các nước đã đi (lịch sử hash được ghi lại để phát hiện lặp nước). */
 export function boardFromGame(game: GameRequest): EngineBoard {
   const b = EngineBoard.fromFen(game.startFen)
+  b.markCheck(b.inCheck())
   for (const uci of game.moves) {
     const m = uciToEngineMove(uci)
     if (!b.sq[moveFrom(m)]) throw new Error(`Không có quân để đi "${uci}"`)
     b.makeMove(m)
+    b.markCheck(b.inCheck())
   }
   return b
 }
@@ -144,12 +146,20 @@ class Searcher {
     const b = this.b
     this.checkTime()
 
-    // Lặp lại thế cờ cũ (trong ván hoặc trong cây search) => coi như hoà.
-    // Nhờ vậy khi đang hơn, máy không đi lặp để rồi bị xử hoà; khi đang thua thì ngược lại.
-    if (ply > 0 && b.isRepetition()) return 0
-
     const side = b.side
     const inCheck = b.inCheck(side)
+    b.markCheck(inCheck)
+
+    // Lặp lại thế cờ cũ (trong ván hoặc trong cây search): bên chiếu ở mọi nước trong chu kỳ
+    // thì thua (chiếu mãi), còn lại coi như hoà. Nhờ vậy khi đang hơn máy không đi lặp để bị
+    // xử hoà, và không bao giờ chiếu mãi để rồi bị xử thua.
+    if (ply > 0) {
+      const rep = b.repetitionIndex()
+      if (rep >= 0) {
+        const outcome = b.perpetualOutcome(rep)
+        return outcome === 0 ? 0 : outcome > 0 ? MATE - ply : -MATE + ply
+      }
+    }
     if (inCheck && ply < MAX_PLY - 1) depth++ // gia hạn khi bị chiếu
     if (depth <= 0 || ply >= MAX_PLY - 1) return this.useQuiescence ? this.quiesce(alpha, beta, ply) : b.evaluate()
     this.nodes++
@@ -178,6 +188,7 @@ class Searcher {
         s = -this.negamax(depth - 3, -beta, -beta + 1, ply + 1, false)
       } finally {
         b.unmakeNull()
+        b.markCheck(inCheck) // nút con của nước bỏ lượt ghi đè cùng ô lịch sử
       }
       if (s >= beta) return beta
     }
@@ -256,6 +267,7 @@ class Searcher {
 
     const side = b.side
     const inCheck = b.inCheck(side)
+    b.markCheck(inCheck)
     if (ply >= MAX_PLY - 1) return b.evaluate()
 
     if (!inCheck) {
