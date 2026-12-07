@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import type { Board, Move, Piece, Square } from '../core/types'
 
 const props = withDefaults(
@@ -43,6 +43,54 @@ const same = (a: Square | null | undefined, r: number, c: number) => !!a && a.ro
 const targetMarks = computed(() =>
   props.targets.map((t) => ({ ...t, capture: !!props.board[t.row]?.[t.col] })),
 )
+
+// ---- Quân cờ có id ổn định để CSS transition làm quân "trượt" khi đi ----
+// Khi bàn cờ thay đổi đúng bằng nước lastMove thì quân giữ id cũ và chỉ đổi vị trí (có animation).
+// Các thay đổi khác (undo, ván mới, load FEN) thì đánh id mới, quân hiện ra ngay không trượt.
+
+let nextId = 1
+const freshIds = (board: Board): (number | null)[] =>
+  board.flatMap((row) => row.map((cell) => (cell ? nextId++ : null)))
+
+const ids = shallowRef<(number | null)[]>(freshIds(props.board))
+
+watch(
+  () => props.board,
+  (board, prev) => {
+    const m = props.lastMove
+    const old = ids.value
+    const fromIdx = m ? m.from.row * 9 + m.from.col : -1
+    const toIdx = m ? m.to.row * 9 + m.to.col : -1
+    const movedPiece = m && board[m.to.row]?.[m.to.col]
+    const isThatMove =
+      m &&
+      prev &&
+      !board[m.from.row]?.[m.from.col] &&
+      movedPiece &&
+      prev[m.from.row]?.[m.from.col] === movedPiece &&
+      board.every((row, r) => row.every((cell, c) => r * 9 + c === toIdx || r * 9 + c === fromIdx || cell === prev[r]?.[c]))
+    if (isThatMove) {
+      const next = old.slice()
+      next[toIdx] = old[fromIdx] ?? nextId++
+      next[fromIdx] = null
+      ids.value = next
+    } else {
+      ids.value = freshIds(board)
+    }
+  },
+)
+
+const pieces = computed(() => {
+  const out: { id: number; row: number; col: number; piece: Piece }[] = []
+  props.board.forEach((rowCells, row) =>
+    rowCells.forEach((piece, col) => {
+      const id = ids.value[row * 9 + col]
+      if (piece && id != null) out.push({ id, row, col, piece })
+    }),
+  )
+  // Sắp theo id để thứ tự DOM ổn định (Vue không phải di chuyển phần tử => transition chạy mượt)
+  return out.sort((a, b) => a.id - b.id)
+})
 </script>
 
 <template>
@@ -81,51 +129,52 @@ const targetMarks = computed(() =>
       />
     </template>
 
-    <!-- Ô bấm được + quân cờ -->
-    <template v-for="r in rows" :key="'r' + r">
-      <g
-        v-for="c in cols"
-        :key="'c' + c"
-        class="cell"
-        :data-square="`${r},${c}`"
-        @click="emit('squareClick', { row: r, col: c })"
-      >
-        <circle :cx="x(c)" :cy="y(r)" :r="CELL / 2" fill="transparent" />
-        <template v-if="board[r]?.[c]">
-          <circle
-            v-if="same(checkSquare, r, c)"
-            :cx="x(c)"
-            :cy="y(r)"
-            :r="CELL * 0.5"
-            class="check-glow"
-          />
-          <circle
-            :cx="x(c)"
-            :cy="y(r)"
-            :r="CELL * 0.42"
-            class="piece"
-            :class="{ selected: same(selected, r, c), 'in-check': same(checkSquare, r, c) }"
-          />
-          <text :x="x(c)" :y="y(r) + 9" class="label" :class="board[r]![c]!.color">
-            {{ LABELS[board[r]![c]!.color][board[r]![c]!.type] }}
-          </text>
-        </template>
-      </g>
-    </template>
+    <!-- Quân cờ (không nhận click; lớp ô bấm nằm trên cùng) -->
+    <g
+      v-for="p in pieces"
+      :key="p.id"
+      class="piece-g"
+      :style="{ transform: `translate(${x(p.col)}px, ${y(p.row)}px)` }"
+    >
+      <circle v-if="same(checkSquare, p.row, p.col)" :r="CELL * 0.5" class="check-glow" />
+      <circle
+        :r="CELL * 0.42"
+        class="piece"
+        :class="{ selected: same(selected, p.row, p.col), 'in-check': same(checkSquare, p.row, p.col) }"
+      />
+      <text y="9" class="label" :class="p.piece.color">{{ LABELS[p.piece.color][p.piece.type] }}</text>
+    </g>
 
     <!-- Ô đi được: chấm cho ô trống, vòng tròn cho nước ăn quân -->
     <template v-for="t in targetMarks" :key="'t' + t.row + '-' + t.col">
       <circle v-if="t.capture" :cx="x(t.col)" :cy="y(t.row)" :r="CELL * 0.46" class="target-capture" />
       <circle v-else :cx="x(t.col)" :cy="y(t.row)" :r="CELL * 0.12" class="target-dot" />
     </template>
+
+    <!-- Lớp ô bấm trong suốt -->
+    <template v-for="r in rows" :key="'r' + r">
+      <circle
+        v-for="c in cols"
+        :key="'c' + c"
+        class="cell"
+        :data-square="`${r},${c}`"
+        :cx="x(c)"
+        :cy="y(r)"
+        :r="CELL / 2"
+        fill="transparent"
+        @click="emit('squareClick', { row: r, col: c })"
+      />
+    </template>
   </svg>
 </template>
 
 <style scoped>
 .board {
-  width: min(560px, 95vw);
+  width: 100%;
+  height: auto;
   user-select: none;
   display: block;
+  touch-action: manipulation;
 }
 .grid {
   stroke: #5b3a1a;
@@ -138,6 +187,15 @@ const targetMarks = computed(() =>
 }
 .cell {
   cursor: pointer;
+}
+.piece-g {
+  pointer-events: none;
+  transition: transform 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .piece-g {
+    transition: none;
+  }
 }
 .piece {
   fill: #fdf3dc;
@@ -154,13 +212,11 @@ const targetMarks = computed(() =>
 }
 .check-glow {
   fill: rgba(198, 40, 40, 0.35);
-  pointer-events: none;
 }
 .label {
   font-size: 26px;
   font-weight: 700;
   text-anchor: middle;
-  pointer-events: none;
 }
 .label.red {
   fill: #b71c1c;
