@@ -49,6 +49,11 @@ const statusText = computed(() => {
       return `Chiếu bí! ${sideName(r.winner)} thắng`
     case 'stalemate':
       return `${sideName(position.value.turn)} hết nước đi. ${sideName(r.winner)} thắng`
+    case 'perpetual-check': {
+      const loser = opposite(r.winner)
+      const who = vsAI.value ? ` (${sideName(loser)})` : ''
+      return `${colorName(loser)}${who} thua do chiếu mãi`
+    }
     case 'draw':
       return r.reason === 'repetition' ? 'Hoà: lặp lại cùng thế cờ 3 lần' : 'Hoà: 50 nước không ăn quân'
   }

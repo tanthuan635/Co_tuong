@@ -5,6 +5,7 @@ import {
   currentPosition,
   gameResult,
   lastMove,
+  perpetualChecker,
   playMove,
   positionKey,
   repetitionCount,
@@ -97,5 +98,46 @@ describe('Kết thúc ván qua Game', () => {
     const mated = play(g, 'b1b10')
     expect(gameResult(mated)).toEqual({ status: 'checkmate', winner: 'red' })
     expect(() => play(mated, 'd10e10')).toThrow()
+  })
+})
+
+describe('Chiếu mãi', () => {
+  // Xe Đỏ chiếu tướng Đen theo hàng 10 rồi hàng 9, tướng Đen chạy qua lại e10 <-> e9
+  const RED_CHECKS = '4k4/9/9/9/9/9/9/9/7R1/3K5 w - - 0 1'
+  const perpetual = ['h2h10', 'e10e9', 'h10h9', 'e9e10', 'h9h10', 'e10e9', 'h10h9', 'e9e10', 'h9h10']
+
+  it('bên chiếu ở mọi nước trong chu kỳ lặp thì thua', () => {
+    const g = play(createGame(RED_CHECKS), ...perpetual)
+    expect(repetitionCount(g)).toBe(3)
+    expect(perpetualChecker(g)).toBe('red')
+    expect(gameResult(g)).toEqual({ status: 'perpetual-check', winner: 'black' })
+  })
+
+  it('chưa lặp đủ 3 lần thì ván vẫn tiếp tục', () => {
+    const g = play(createGame(RED_CHECKS), ...perpetual.slice(0, 8))
+    expect(gameResult(g)).toEqual({ status: 'ongoing' })
+  })
+
+  it('có ít nhất một nước không chiếu trong chu kỳ thì chỉ hoà', () => {
+    // h10h8 không chiếu (tướng ở e9, xe ở hàng 8)
+    const moves = ['h2h10', 'e10e9', 'h10h8', 'e9e10', 'h8h10', 'e10e9', 'h10h8', 'e9e10', 'h8h10']
+    const g = play(createGame(RED_CHECKS), ...moves)
+    expect(repetitionCount(g)).toBe(3)
+    expect(perpetualChecker(g)).toBeNull()
+    expect(gameResult(g)).toEqual({ status: 'draw', reason: 'repetition' })
+  })
+
+  it('Đen chiếu mãi thì Đỏ thắng', () => {
+    const fen = '3k5/7r1/9/9/9/9/9/9/9/4K4 b - - 0 1'
+    const moves = ['h9h1', 'e1e2', 'h1h2', 'e2e1', 'h2h1', 'e1e2', 'h1h2', 'e2e1', 'h2h1']
+    const g = play(createGame(fen), ...moves)
+    expect(gameResult(g)).toEqual({ status: 'perpetual-check', winner: 'red' })
+  })
+
+  it('lặp nước không có chiếu vẫn là hoà', () => {
+    const cycle = ['b1c3', 'b10c8', 'c3b1', 'c8b10']
+    const g = play(createGame(), ...cycle, ...cycle)
+    expect(perpetualChecker(g)).toBeNull()
+    expect(gameResult(g)).toEqual({ status: 'draw', reason: 'repetition' })
   })
 })

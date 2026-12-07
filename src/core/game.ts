@@ -1,9 +1,9 @@
-// Ván đấu: lịch sử thế cờ + nước đi, dùng cho undo và luật hoà lặp lại.
+// Ván đấu: lịch sử thế cờ + nước đi, dùng cho undo, luật hoà lặp lại và chiếu mãi.
 // Hàm thuần: mọi thao tác trả về Game mới, không sửa Game cũ.
 
 import { START_FEN, parseFen, toFen } from './fen'
-import { getResult, isLegalMove, makeMove, type GameResult } from './rules'
-import type { Move, Position } from './types'
+import { getResult, isInCheck, isLegalMove, makeMove, type GameResult } from './rules'
+import { opposite, type Color, type Move, type Position } from './types'
 
 export interface Game {
   /** positions[0] là thế bắt đầu; positions[i + 1] = makeMove(positions[i], moves[i]). */
@@ -60,12 +60,43 @@ export function repetitionCount(game: Game): number {
 }
 
 /**
- * Kết quả ván: chiếu bí / hết nước đi được ưu tiên, sau đó tới hoà lặp lại 3 lần
- * (bản đơn giản, chưa xét luật chiếu mãi / đuổi mãi), rồi hoà do không ăn quân.
+ * Bên nào chiếu ở mọi nước của mình trong đoạn lặp (từ lần xuất hiện thứ nhất của thế cờ
+ * hiện tại trong 3 lần gần nhất tới nay). Trả về null nếu không bên nào, hoặc cả hai bên.
+ */
+export function perpetualChecker(game: Game): Color | null {
+  const key = positionKey(currentPosition(game))
+  const n = game.positions.length - 1
+  // Chỉ số các lần thế cờ hiện tại xuất hiện, lấy REPETITION_LIMIT lần gần nhất
+  const occurrences: number[] = []
+  for (let i = n; i >= 0 && occurrences.length < REPETITION_LIMIT; i--) {
+    if (positionKey(game.positions[i]!) === key) occurrences.push(i)
+  }
+  if (occurrences.length < REPETITION_LIMIT) return null
+  const start = occurrences[occurrences.length - 1]!
+
+  // Nước thứ k (k = start..n-1) đưa ván tới positions[k + 1]; bên vừa đi chiếu nếu bên kia đang bị chiếu.
+  const allChecks: Record<Color, boolean> = { red: true, black: true }
+  for (let k = start; k < n; k++) {
+    const after = game.positions[k + 1]!
+    const mover = opposite(after.turn)
+    if (!isInCheck(after, after.turn)) allChecks[mover] = false
+  }
+  if (allChecks.red === allChecks.black) return null
+  return allChecks.red ? 'red' : 'black'
+}
+
+/**
+ * Kết quả ván: chiếu bí / hết nước đi được ưu tiên. Khi một thế cờ lặp lại 3 lần:
+ * nếu một bên chiếu ở mọi nước của mình trong đoạn lặp thì bên đó thua (chiếu mãi),
+ * còn lại thì hoà. Chưa xét luật đuổi mãi. Cuối cùng là hoà do không ăn quân.
  */
 export function gameResult(game: Game): GameResult {
   const result = getResult(currentPosition(game))
   if (result.status === 'checkmate' || result.status === 'stalemate') return result
-  if (repetitionCount(game) >= REPETITION_LIMIT) return { status: 'draw', reason: 'repetition' }
+  if (repetitionCount(game) >= REPETITION_LIMIT) {
+    const checker = perpetualChecker(game)
+    if (checker) return { status: 'perpetual-check', winner: opposite(checker) }
+    return { status: 'draw', reason: 'repetition' }
+  }
   return result
 }

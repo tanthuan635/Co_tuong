@@ -265,6 +265,7 @@ export type GameResult =
   | { status: 'ongoing' }
   | { status: 'checkmate'; winner: Color }
   | { status: 'stalemate'; winner: Color } // cờ tướng: hết nước đi = thua
+  | { status: 'perpetual-check'; winner: Color } // bên còn lại thua do chiếu mãi (xem core/game.ts)
   | { status: 'draw'; reason: 'fifty-move' | 'repetition' }
 
 /**
