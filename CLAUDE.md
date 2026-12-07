@@ -11,7 +11,8 @@ Trao đổi với mình bằng **tiếng Việt**. Code, tên biến và commit 
 - AI chạy trong Web Worker
 
 ## Lệnh
-- `npm run dev`: chạy dev server
+- `npm install`: cài package; postinstall chạy `scripts/copy-engine.mjs` copy Fairy-Stockfish vào `public/engine/`
+- `npm run dev`: chạy dev server (có ô nhập/xuất FEN chỉ ở chế độ dev)
 - `npm run test:run`: chạy test một lần
 - `npm run typecheck`: kiểm tra kiểu
 - `npm run build`: build production (`npm run preview` để chạy thử bản build, có header COOP/COEP)
@@ -26,17 +27,24 @@ Trước khi báo xong một bước, **luôn chạy `npm run test:run` và `npm
 src/
   core/           # Luật cờ, KHÔNG phụ thuộc Vue hay DOM. Hàm thuần.
     types.ts      # Board, Piece, Move, Position + hệ toạ độ
-    fen.ts        # parse/xuất FEN, chuyển Move <-> UCI   (đã xong + có test)
-    rules.ts      # sinh nước đi, chiếu, chiếu bí          (xong)
-    game.ts       # lịch sử ván, undo, hoà lặp 3 lần       (xong)
+    fen.ts        # parse/xuất FEN, chuyển Move <-> UCI
+    rules.ts      # sinh nước đi, chiếu, chiếu bí, perft
+    game.ts       # lịch sử ván, undo, hoà lặp 3 lần, chiếu mãi
+    notation.ts   # ký hiệu nước đi tiếng Việt ("Pháo 2 bình 5")
   engine/
     types.ts      # interface Engine + giao thức message với Worker
     levels.ts     # cấu hình 5 cấp độ
-    minimax/      # AI tự viết (cấp 1-4)                     (xong)
-    fairy/        # wrapper Fairy-Stockfish WASM (cấp 5)     (xong)
-  components/     # Component Vue
+    minimax/      # AI tự viết (cấp 1-4): board.ts (mảng 1 chiều, make/unmake), eval.ts (PST + mop-up),
+                  #   search.ts, params.ts, worker.ts, MinimaxEngine.ts, match.ts (bộ đấu cặp)
+    fairy/        # Fairy-Stockfish WASM (cấp 5): worker.ts, FairyStockfishEngine.ts, support.ts, uci.ts
+  components/     # BoardView (SVG, quân trượt), MoveList, GameOverDialog, FenPanel (dev)
+  settings.ts     # lưu cấp độ + màu quân vào localStorage
   App.vue
+scripts/copy-engine.mjs   # postinstall: copy engine vào public/engine/ (file .js/.wasm bị gitignore)
+docs/                     # ảnh chụp màn hình cho README
 ```
+
+Tất cả các bước 1–5 trong lộ trình đã xong. README.md có kiến trúc, bảng cấp độ, perft và kết quả đấu cặp.
 
 ### Quy ước quan trọng
 - **Toạ độ:** `board[row][col]`, row 0 là phía Đen (trên), row 9 là phía Đỏ (dưới). Đỏ đi trước. Xem `core/types.ts`.
@@ -55,6 +63,8 @@ src/
 - Tốt chưa qua sông chỉ đi thẳng 1 ô. Qua sông rồi thì đi thẳng hoặc ngang 1 ô. Tốt không bao giờ đi lùi.
 - **Hết nước đi hợp lệ là thua** (khác cờ vua, không có hoà do hết nước).
 - Nước đi khiến tướng mình bị chiếu là không hợp lệ.
+- Thế cờ lặp lại 3 lần: bên chiếu ở mọi nước trong đoạn lặp thì **thua do chiếu mãi**, còn lại hoà. Chưa có luật đuổi mãi. Minimax áp cùng luật trong search.
+- 100 nửa nước liền không ăn quân thì hoà.
 
 ## Lộ trình
 
@@ -90,12 +100,21 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Dùng bản WASM của Fairy-Stockfish. **Hỏi mình trước khi cài package**, và kiểm tra tên package/cách load trên npm cho đúng.
 - Giao tiếp qua UCI: `uci` → `setoption name UCI_Variant value xiangqi` → `setoption name Skill Level value N` → `position fen ...` → `go movetime ...` → đọc `bestmove`.
 - Lazy-load engine, chỉ tải khi chọn cấp 5. Hiện trạng thái "Đang tải engine...".
-- Header COOP/COEP đã cấu hình sẵn trong `vite.config.ts` và `vercel.json` (cần cho `SharedArrayBuffer`). Nếu không có cross-origin isolation thì fallback sang bản đơn luồng.
+- Header COOP/COEP cấu hình trong `vite.config.ts` (dev, preview) và `vercel.json` (cần cho `SharedArrayBuffer`).
 - **Đã làm:** package `fairy-stockfish-nnue.wasm@1.1.12` (GPL-3.0, bản pthreads, cần SharedArrayBuffer + WASM SIMD, **không có bản đơn luồng**). `scripts/copy-engine.mjs` (postinstall) copy engine vào `public/engine/` để tự host; file `.js`/`.wasm` ở đó bị gitignore. Cấu hình: Threads = min(số nhân - 1, 4), Hash 32 MB, Use NNUE = false. Trình duyệt thiếu SIMD hoặc cross-origin isolation thì báo lỗi và gợi ý cấp 4 (không treo). Repo phát hành theo GPL-3.0, có dòng ghi công Fairy-Stockfish ở chân trang.
 
-### Bước 5: Hoàn thiện
-- Chọn cấp độ, chọn màu quân, đồng hồ (tuỳ chọn), lịch sử nước đi, animation di chuyển quân, responsive trên điện thoại.
-- Script `npm run match` (tuỳ chọn): cho minimax đấu với Fairy-Stockfish ở các mức skill để đo sức mạnh.
+### Bước 5: Hoàn thiện (đã xong)
+- 5a: luật chiếu mãi (core + search), mop-up eval cho tàn cuộc, đấu lại các cặp cấp độ.
+- 5b: lịch sử nước đi ký hiệu Việt, quân trượt 200 ms (tôn trọng prefers-reduced-motion), responsive tới 360 px (nút 44 px, lịch sử xuống dưới bàn cờ khi hẹp), hộp thông báo kết thúc ván, lưu cài đặt vào localStorage, README, chuẩn bị deploy Vercel.
+- Đo sức mạnh: `npm run match:levels`, `npm run match:fairy`. Cấp 4 mạnh ngang Fairy-Stockfish skill 10.
+
+### Deploy
+- Vercel: `vercel.json` đặt `npm ci` + `npm run build`, xuất `dist/`, header COOP/COEP cho mọi trang, `application/wasm` cho `/engine/*.wasm`, cache dài cho `/assets/`.
+- Đã kiểm tra build sạch từ bản clone mới (`npm ci` + build) và import đúng chữ hoa/thường (Linux phân biệt).
+
+### Chưa làm / để sau
+- Luật đuổi mãi; đồng hồ.
+- `npm audit` còn lỗ hổng ở devDependencies (vitest, vue-tsc); chỉ sửa được khi nâng vitest 4 / vue-tsc 3, đang để sau theo yêu cầu.
 
 ## Cách làm việc
 - Làm **từng bước một**, xong bước nào thì dừng lại tóm tắt và chờ mình xác nhận rồi mới sang bước tiếp.
