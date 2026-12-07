@@ -35,6 +35,14 @@ export interface MoveTimes {
   [player: string]: number[]
 }
 
+const REASON_LABEL: Record<string, string> = {
+  checkmate: 'chiếu bí',
+  stalemate: 'hết nước đi',
+  'perpetual-check': 'chiếu mãi',
+  repetition: 'hoà lặp 3 lần',
+  'fifty-move': 'hoà 50 nước',
+}
+
 /** Nhả luồng giữa các nước để test runner không bị treo khi một ván chạy lâu. */
 const yieldToRunner = () => new Promise<void>((r) => setTimeout(r, 0))
 
@@ -62,10 +70,12 @@ export async function playGame(
   for (const uci of opening) game = playMove(game, uciToMove(uci))
 
   while (game.moves.length < maxPlies) {
+    // Trọng tài dùng đúng luật của game (core/game.ts): chiếu bí, hết nước, chiếu mãi, hoà lặp / 50 nước
     const result = gameResult(game)
     if (result.status !== 'ongoing') {
       const winner = result.status === 'draw' ? null : result.winner
-      const reason = result.status === 'draw' ? result.reason : result.status
+      const key = result.status === 'draw' ? result.reason : result.status
+      const reason = REASON_LABEL[key] ?? key
       return { red: red.name, black: black.name, winner, reason, plies: game.moves.length }
     }
     const player = currentPosition(game).turn === 'red' ? red : black
