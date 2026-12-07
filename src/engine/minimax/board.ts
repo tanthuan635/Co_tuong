@@ -6,7 +6,7 @@
 
 import { parseFen } from '../../core/fen'
 import type { PieceType } from '../../core/types'
-import { pieceSquareValue } from './eval'
+import { PIECE_VALUE, mopUpBonus, pieceSquareValue } from './eval'
 
 export const KING = 1
 export const ADVISOR = 2
@@ -201,6 +201,10 @@ export class EngineBoard {
   hashHi = 0
   /** Điểm vật chất + vị trí, góc nhìn Đỏ, cập nhật dần trong make/unmake. */
   psq = 0
+  /** Tổng giá trị quân (không tính tướng) của mỗi bên, cập nhật dần. */
+  readonly material = new Int32Array(2)
+  /** Bật điểm tàn cuộc "mop-up" (ép tướng địch, áp sát quân) khi một bên hơn hẳn. */
+  mopUp = true
 
   // Lịch sử hash các thế cờ trước thế hiện tại (cả nước của ván lẫn nước trong cây search),
   // dùng để phát hiện lặp lại. histIrr[i] = chỉ số nhỏ nhất còn so sánh được kể từ thế i
@@ -233,12 +237,15 @@ export class EngineBoard {
     this.hashLo ^= ZOBRIST_LO[p * NB_SQ + s]!
     this.hashHi ^= ZOBRIST_HI[p * NB_SQ + s]!
     this.psq += PSQ[p * NB_SQ + s]!
+    this.material[pieceSide(p)]! += PIECE_VALUE[pieceType(p)]!
     if (pieceType(p) === KING) this.kingSq[pieceSide(p)] = s
   }
 
   /** Điểm theo góc nhìn bên đang đi. */
   evaluate(): number {
-    return this.side === RED ? this.psq : -this.psq
+    let score = this.psq
+    if (this.mopUp) score += mopUpBonus(this.sq, this.material, this.kingSq)
+    return this.side === RED ? score : -score
   }
 
   /** Đi nước m, trả về quân bị ăn (0 nếu không ăn) để dùng cho unmake. */
@@ -260,6 +267,7 @@ export class EngineBoard {
       lo ^= ZOBRIST_LO[cap * NB_SQ + to]!
       hi ^= ZOBRIST_HI[cap * NB_SQ + to]!
       this.psq -= PSQ[cap * NB_SQ + to]!
+      this.material[cap >> 3]! -= PIECE_VALUE[cap & 7]!
     }
     this.hashLo = lo
     this.hashHi = hi
@@ -283,6 +291,7 @@ export class EngineBoard {
       lo ^= ZOBRIST_LO[cap * NB_SQ + to]!
       hi ^= ZOBRIST_HI[cap * NB_SQ + to]!
       this.psq += PSQ[cap * NB_SQ + to]!
+      this.material[cap >> 3]! += PIECE_VALUE[cap & 7]!
     }
     this.hashLo = lo
     this.hashHi = hi

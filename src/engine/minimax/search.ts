@@ -26,6 +26,8 @@ export interface SearchParams {
   randomMargin?: number
   /** Bật quiescence search (mặc định true). Tắt đi thì máy không thấy nước ăn lại => hay hớ quân. */
   quiescence?: boolean
+  /** Bật điểm tàn cuộc mop-up (mặc định true). */
+  mopUp?: boolean
   /** Nguồn ngẫu nhiên, mặc định Math.random (test có thể truyền vào để cố định). */
   rng?: () => number
 }
@@ -313,6 +315,7 @@ class Searcher {
 export function searchBestMove(game: string | GameRequest, params: SearchParams): SearchResult {
   const t0 = performance.now()
   const b = boardFromGame(typeof game === 'string' ? { startFen: game, moves: [] } : game)
+  b.mopUp = params.mopUp ?? true
   const rootMoves = b.legalMoves()
   const done = (move: number, score: number, depth: number, nodes: number): SearchResult => ({
     move: move ? moveToUciStr(move) : null,
