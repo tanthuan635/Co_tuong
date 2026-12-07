@@ -1,0 +1,122 @@
+# Cờ Tướng
+
+Web game cờ tướng chơi với máy, chạy hoàn toàn trên trình duyệt (không có backend). Có 5 cấp độ: 4 cấp dùng AI minimax tự viết, cấp cao nhất dùng [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) biên dịch sang WebAssembly.
+
+<p align="center">
+  <img src="docs/screenshot-desktop.jpg" alt="Giao diện trên máy tính: bàn cờ và lịch sử nước đi" width="640">
+  &nbsp;
+  <img src="docs/screenshot-mobile.jpg" alt="Giao diện trên điện thoại" width="220">
+</p>
+
+## Tính năng
+
+- Đủ luật cờ tướng: cản chân mã, mắt tượng, ngòi pháo, lộ mặt tướng, tốt qua sông, hết nước đi là thua.
+- Hoà khi lặp lại cùng thế cờ 3 lần; **chiếu mãi thì thua** (bản đơn giản, chưa có luật đuổi mãi); hoà sau 50 nước không ăn quân.
+- Chơi với máy (5 cấp) hoặc 2 người trên cùng máy; chọn cầm Đỏ hay Đen (bàn cờ tự lật).
+- Chấm gợi ý nước đi, đánh dấu nước vừa đi, báo "Chiếu!", hộp thông báo kết thúc ván kèm lý do.
+- Lịch sử nước đi theo **ký hiệu Việt** ("Pháo 2 bình 5", "Mã 8 tiến 7", "Xe trước tiến 2").
+- Đi lại (khi đánh với máy thì lùi về lượt của mình), ván mới.
+- Quân trượt khi di chuyển (tắt nếu hệ điều hành bật "giảm chuyển động").
+- Giao diện co giãn tới điện thoại 360 px; nhớ cấp độ và màu quân đã chọn.
+
+## Cấp độ
+
+| Cấp | Tên | Engine | Cấu hình |
+|---|---|---|---|
+| 1 | Gà | minimax | độ sâu 1, **không** quiescence, 50% số nước chọn ngẫu nhiên trong khoảng 350 điểm so với nước tốt nhất (thỉnh thoảng hớ quân thật) |
+| 2 | Dễ | minimax | độ sâu 3, 50% số nước chọn ngẫu nhiên trong khoảng 50 điểm |
+| 3 | Trung bình | minimax | độ sâu 6 |
+| 4 | Khó | minimax | không giới hạn độ sâu, 2 giây/nước |
+| 5 | Trùm | Fairy-Stockfish | skill 20, eval cổ điển, 3 giây/nước |
+
+**AI tự viết mạnh ngang Fairy-Stockfish skill 10 (6 ván, 2 giây/nước, eval cổ điển).**
+
+## Kiến trúc
+
+```
+src/
+  core/          Luật cờ: hàm thuần, không phụ thuộc Vue/DOM
+    types.ts       Board, Piece, Move, Position + hệ toạ độ
+    fen.ts         FEN (chuẩn Fairy-Stockfish) và nước đi UCI
+    rules.ts       sinh nước đi, chiếu, chiếu bí, perft
+    game.ts        lịch sử ván, undo, hoà lặp 3 lần, chiếu mãi
+    notation.ts    ký hiệu nước đi tiếng Việt
+  engine/
+    types.ts       interface Engine + giao thức với Worker
+    levels.ts      cấu hình 5 cấp độ
+    minimax/       AI tự viết (cấp 1–4), chạy trong Web Worker
+    fairy/         Fairy-Stockfish WASM (cấp 5), chạy trong Web Worker
+  components/    Component Vue (bàn cờ SVG, lịch sử nước đi, hộp thông báo...)
+  App.vue
+```
+
+- **core** là nguồn sự thật về luật; UI và trọng tài trong bộ đấu cặp đều gọi vào đây.
+- **engine**: mọi AI implement cùng một interface, UI chỉ làm việc qua interface này:
+
+  ```ts
+  interface Engine {
+    init(): Promise<void>
+    getBestMove(game: { startFen: string; moves: string[] }, opts: { level: number }): Promise<string> // UCI
+    stop(): void
+    dispose(): void
+  }
+  ```
+
+  Engine nhận thế bắt đầu + danh sách nước (giống `position fen ... moves ...` của UCI) nên biết lịch sử ván để tránh lặp nước.
+- **AI không bao giờ chạy trên main thread.** Minimax chạy trong một Worker riêng. Fairy-Stockfish chạy trong Worker và tự tạo thêm luồng con (pthreads).
+- **Minimax** dùng bàn cờ mảng 1 chiều với make/unmake tại chỗ, zobrist hashing, negamax + alpha-beta (PVS), iterative deepening có giới hạn thời gian, bảng hoán vị, sắp xếp nước (MVV-LVA, killer, history), null-move pruning, gia hạn khi bị chiếu, quiescence search, phát hiện lặp nước và chiếu mãi trong cây search, và mop-up eval cho tàn cuộc chênh lệch.
+- **Fairy-Stockfish** chỉ được tải khi chọn cấp 5. Bản WASM dùng pthreads nên cần `SharedArrayBuffer`, tức là trang phải bật cross-origin isolation (header COOP/COEP) và trình duyệt hỗ trợ WASM SIMD. Nếu thiếu, game báo lỗi rõ ràng và gợi ý chơi cấp 4.
+
+## Kiểm thử và đo đạc
+
+`npm run test:run` chạy 152 test (luật, FEN, ký hiệu, engine).
+
+**Perft** từ thế ban đầu (số thế cờ ở độ sâu n):
+
+| Độ sâu | Kết quả | `core/rules.ts` | Bàn cờ của engine |
+|---|---|---|---|
+| 1 | 44 | ✓ | ✓ |
+| 2 | 1 920 | ✓ | ✓ |
+| 3 | 79 666 | ✓ (khoảng 0,4 s) | ✓ |
+| 4 | 3 290 240 | | ✓ (khoảng 0,3–0,5 s) |
+
+**Đấu cặp** (`npm run match:levels`, `npm run match:fairy`): mỗi cặp đánh từ nhiều khai cuộc khác nhau, đổi màu luân phiên; trọng tài dùng luật của `core/game.ts`. Kết quả tính theo góc nhìn bên đứng trước.
+
+| Cặp | Số ván | Thắng / Hoà / Thua |
+|---|---|---|
+| Cấp 2 vs cấp 1 | 10 | 10 / 0 / 0 |
+| Cấp 3 vs cấp 2 | 10 | 10 / 0 / 0 |
+| Cấp 4 vs cấp 3 | 10 | 7 / 3 / 0 |
+| Cấp 5 (3 s/nước) vs cấp 4 | 6 | 6 / 0 / 0 |
+| Fairy-Stockfish skill 20 vs cấp 4 (2 s/nước) | 6 | 4 / 2 / 0 |
+| Fairy-Stockfish skill 10 vs cấp 4 (2 s/nước) | 6 | 1 / 3 / 2 |
+| Fairy-Stockfish skill 5 vs cấp 4 (2 s/nước) | 6 | 0 / 0 / 6 |
+| Fairy-Stockfish skill 0 vs cấp 4 (2 s/nước) | 6 | 0 / 0 / 6 |
+
+Cặp 2–1, 3–2 và các trận với skill 0/5/10/20 được đo trước khi thêm luật chiếu mãi và mop-up eval; cặp 4–3 và 5–4 đo với luật hiện tại. Đo trên một máy 12 luồng; Fairy-Stockfish dùng 4 luồng, minimax 1 luồng. Thời gian nghĩ trung bình: cấp 1 dưới 1 ms, cấp 2 khoảng 10 ms, cấp 3 khoảng 150 ms, cấp 4 khoảng 1,9 s, cấp 5 khoảng 2,8 s.
+
+## Cách chạy
+
+Cần Node.js 20 trở lên.
+
+```bash
+npm install          # cũng copy engine Fairy-Stockfish vào public/engine/ (postinstall)
+npm run dev          # dev server, http://localhost:5173
+npm run test:run     # chạy test
+npm run typecheck    # kiểm tra kiểu
+npm run build        # build production vào dist/
+npm run preview      # chạy thử bản build (có header COOP/COEP)
+npm run match:levels # đấu cặp các cấp minimax (lâu, khoảng 25 phút)
+npm run match:fairy  # Fairy-Stockfish vs cấp 4 (rất lâu, khoảng 1 giờ)
+```
+
+Ở chế độ dev có thêm ô nhập/xuất FEN để load thế cờ bất kỳ.
+
+### Deploy lên Vercel
+
+Nối repo GitHub vào Vercel là đủ; cấu hình nằm sẵn trong `vercel.json`: build bằng `npm ci` + `npm run build`, xuất `dist/`, header COOP/COEP cho mọi trang và MIME `application/wasm` cho file engine. Engine được tự host trong `public/engine/` (không dùng CDN, vì COEP chặn tài nguyên khác nguồn).
+
+## Ghi công và giấy phép
+
+- Cấp 5 dùng [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) của Fabian Fichter và các cộng tác viên, qua bản WebAssembly [fairy-stockfish.wasm](https://github.com/fairy-stockfish/fairy-stockfish.wasm) (package npm `fairy-stockfish-nnue.wasm`), phát hành theo GPL-3.0. Giấy phép và danh sách tác giả của engine nằm trong `public/engine/Copying.txt` và `public/engine/AUTHORS`.
+- Mã nguồn của project này phát hành theo **GNU General Public License v3.0**, xem [LICENSE](LICENSE).
