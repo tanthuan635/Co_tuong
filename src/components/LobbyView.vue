@@ -111,23 +111,40 @@ function start() {
             <stop offset="1" stop-color="#3f1d0c" />
           </linearGradient>
         </defs>
-        <!-- Mái ngói dốc -->
-        <path class="roof-slope" d="M120 34 L880 34 L985 94 L15 94 Z" fill="url(#roof-ribs)" />
-        <!-- Hàng ngói diềm -->
-        <path d="M15 94 L985 94" stroke="#f0a36b" stroke-width="3" opacity="0.6" />
-        <!-- Diềm mái gỗ, hai đầu vểnh lên (đầu đao) -->
-        <path d="M4 86 Q14 98 30 96 L970 96 Q986 98 996 86 L992 108 L8 108 Z" fill="url(#roof-wood)" />
+        <!-- Mặt mái lõm cong, hai góc vút cao (đầu đao) -->
+        <path
+          class="roof-slope"
+          d="M170 38 L830 38 C860 60 900 80 940 84 C968 86 988 70 998 30 C999 70 990 96 960 102 L40 102 C10 96 1 70 2 30 C12 70 32 86 60 84 C100 80 140 60 170 38 Z"
+          fill="url(#roof-ribs)"
+        />
+        <!-- Hàng ngói diềm sáng màu chạy theo mép mái -->
+        <path d="M40 100 L960 100" stroke="#f0a36b" stroke-width="3" opacity="0.6" />
+        <path d="M60 84 C100 80 140 60 170 40 M940 84 C900 80 860 60 830 40" fill="none" stroke="#f0a36b" stroke-width="2.4" opacity="0.5" />
+        <!-- Diềm mái gỗ cong theo mép, hai đầu vút lên -->
+        <path
+          d="M2 30 C1 70 10 96 40 102 L960 102 C990 96 999 70 998 30 L998 52 C996 96 988 116 956 116 L44 116 C12 116 4 96 2 52 Z"
+          fill="url(#roof-wood)"
+        />
         <!-- Nóc mái, hai đầu cong vút -->
         <path
           class="ridge"
-          d="M96 18 Q104 34 128 30 L872 30 Q896 34 904 18 Q912 30 898 40 L102 40 Q88 30 96 18 Z"
+          d="M170 28 L830 28 Q862 28 874 6 Q884 32 858 42 L142 42 Q116 32 126 6 Q138 28 170 28 Z"
           fill="#8f3a15"
           stroke="#5c220a"
           stroke-width="2"
         />
-        <!-- Hoa văn mặt trăng giữa nóc -->
-        <circle cx="500" cy="22" r="11" fill="#e3bf62" stroke="#a8812f" stroke-width="2" />
-        <circle cx="500" cy="22" r="5" fill="none" stroke="#a8812f" stroke-width="1.6" />
+        <path d="M170 32 L830 32" stroke="#c4632c" stroke-width="2" opacity="0.6" />
+        <!-- Trang trí vàng: đầu kìm 2 đầu nóc, đầu đao 2 góc mái, hạt châu giữa nóc -->
+        <g class="roof-gold">
+          <path d="M120 14 C98 8 100 -12 120 -6 C110 -2 112 6 124 6 C124 12 122 15 120 14 Z" transform="translate(126 6) scale(1.7) translate(-121 -14)" />
+          <path d="M120 14 C98 8 100 -12 120 -6 C110 -2 112 6 124 6 C124 12 122 15 120 14 Z" transform="translate(874 6) scale(-1.7 1.7) translate(-121 -14)" />
+          <path d="M5 68 C-6 56 0 40 14 44 C6 48 6 56 14 58 C10 66 8 69 5 68 Z" transform="translate(2 30) scale(1.6) translate(-5 -68)" />
+          <path d="M5 68 C-6 56 0 40 14 44 C6 48 6 56 14 58 C10 66 8 69 5 68 Z" transform="translate(998 30) scale(-1.6 1.6) translate(-5 -68)" />
+          <path d="M478 24 C462 22 460 8 474 6 C468 10 470 16 480 16 Z" transform="translate(500 20) scale(1.4) translate(-500 -20)" />
+          <path d="M478 24 C462 22 460 8 474 6 C468 10 470 16 480 16 Z" transform="translate(500 20) scale(-1.4 1.4) translate(-500 -20)" />
+          <circle cx="500" cy="14" r="12" />
+        </g>
+        <circle cx="500" cy="14" r="5.5" fill="none" stroke="#a8812f" stroke-width="1.6" />
       </svg>
       <!-- Xà ngang gỗ dưới mái, hoành phi treo vào đây -->
       <div class="beam"></div>
@@ -539,13 +556,22 @@ function start() {
   /* mái che phần cổng giữa (2 cột + khung cửa), không che 2 cánh đang mở */
   width: calc(100% - 2 * var(--gleaf-w) - 2 * clamp(10px, 1.4vw, 22px));
   margin: 0 auto;
+  /* chừa chỗ cho trang trí vàng vút lên trên nóc mái */
+  padding-top: clamp(12px, 2.2vh, 24px);
 }
 .roof {
   display: block;
+  /* trang trí vàng trên nóc vượt lên trên khung svg */
+  overflow: visible;
   width: calc(100% + 2 * var(--pillar-w));
   margin-left: calc(-1 * var(--pillar-w));
   height: 80px;
   filter: drop-shadow(0 4px 4px rgba(60, 25, 8, 0.28));
+}
+.roof-gold {
+  fill: #e3bf62;
+  stroke: #a8812f;
+  stroke-width: 1.6;
 }
 .beam {
   height: 12px;
@@ -1130,7 +1156,7 @@ button {
   }
   /* Cổng co theo chiều cao màn hình */
   .roof {
-    height: clamp(52px, 11vh, 104px);
+    height: clamp(50px, 10vh, 100px);
   }
   .beam {
     height: clamp(8px, 1.5vh, 13px);
