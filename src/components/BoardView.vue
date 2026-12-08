@@ -20,15 +20,22 @@ const emit = defineEmits<{ squareClick: [sq: Square] }>()
 
 const CELL = 60
 const PAD = 40
+/** Lề trên/dưới rộng hơn để có chỗ ghi số cột. */
+const PAD_Y = 64
 const W = PAD * 2 + CELL * 8
-const H = PAD * 2 + CELL * 9
+const H = PAD_Y * 2 + CELL * 9
 
 // Toạ độ vẽ: lật bàn thì đảo cả hàng lẫn cột (xoay 180°).
 const x = (col: number) => PAD + (props.flipped ? 8 - col : col) * CELL
-const y = (row: number) => PAD + (props.flipped ? 9 - row : row) * CELL
+const y = (row: number) => PAD_Y + (props.flipped ? 9 - row : row) * CELL
 // Lưới đối xứng nên vẽ theo toạ độ màn hình, không cần lật.
 const gx = (col: number) => PAD + col * CELL
-const gy = (row: number) => PAD + row * CELL
+const gy = (row: number) => PAD_Y + row * CELL
+
+// Số cột 1–9 tính từ bên phải của mỗi người chơi (khớp với ký hiệu nước đi):
+// người ngồi dưới thấy cột 1 ở mép phải, người ngồi trên (nhìn ngược lại) thấy cột 1 ở mép trái.
+const bottomFile = (screenCol: number) => 9 - screenCol
+const topFile = (screenCol: number) => screenCol + 1
 
 const LABELS: Record<Piece['color'], Record<Piece['type'], string>> = {
   red: { king: '帥', advisor: '仕', elephant: '相', horse: '傌', chariot: '俥', cannon: '炮', pawn: '兵' },
@@ -95,7 +102,27 @@ const pieces = computed(() => {
 
 <template>
   <svg :viewBox="`0 0 ${W} ${H}`" class="board" role="grid" aria-label="Bàn cờ tướng">
-    <rect x="0" y="0" :width="W" :height="H" fill="#e8c88a" rx="8" />
+    <defs>
+      <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f0d49b" />
+        <stop offset="0.5" stop-color="#e6c487" />
+        <stop offset="1" stop-color="#dcb576" />
+      </linearGradient>
+      <radialGradient id="piece-face" cx="0.4" cy="0.35" r="0.75">
+        <stop offset="0" stop-color="#fffaf0" />
+        <stop offset="0.75" stop-color="#f6e7c6" />
+        <stop offset="1" stop-color="#e3cd9f" />
+      </radialGradient>
+      <filter id="piece-shadow" x="-30%" y="-30%" width="160%" height="160%">
+        <feDropShadow dx="0" dy="2.5" stdDeviation="2" flood-color="#3a2410" flood-opacity="0.35" />
+      </filter>
+    </defs>
+    <rect x="0" y="0" :width="W" :height="H" fill="url(#wood)" rx="10" />
+    <rect :x="gx(0) - 6" :y="gy(0) - 6" :width="CELL * 8 + 12" :height="CELL * 9 + 12" class="frame" />
+
+    <!-- Số cột của mỗi bên -->
+    <text v-for="c in cols" :key="'ft' + c" :x="gx(c)" :y="gy(0) - 38" class="file-label">{{ topFile(c) }}</text>
+    <text v-for="c in cols" :key="'fb' + c" :x="gx(c)" :y="gy(9) + 50" class="file-label">{{ bottomFile(c) }}</text>
 
     <!-- Hàng ngang -->
     <line v-for="r in rows" :key="'h' + r" :x1="gx(0)" :x2="gx(8)" :y1="gy(r)" :y2="gy(r)" class="grid" />
@@ -138,10 +165,11 @@ const pieces = computed(() => {
     >
       <circle v-if="same(checkSquare, p.row, p.col)" :r="CELL * 0.5" class="check-glow" />
       <circle
-        :r="CELL * 0.42"
+        :r="CELL * 0.43"
         class="piece"
-        :class="{ selected: same(selected, p.row, p.col), 'in-check': same(checkSquare, p.row, p.col) }"
+        :class="[p.piece.color, { selected: same(selected, p.row, p.col), 'in-check': same(checkSquare, p.row, p.col) }]"
       />
+      <circle :r="CELL * 0.34" class="piece-ring" :class="p.piece.color" />
       <text y="9" class="label" :class="p.piece.color">{{ LABELS[p.piece.color][p.piece.type] }}</text>
     </g>
 
@@ -197,10 +225,33 @@ const pieces = computed(() => {
     transition: none;
   }
 }
-.piece {
-  fill: #fdf3dc;
+.frame {
+  fill: none;
   stroke: #5b3a1a;
+  stroke-width: 3;
+}
+.file-label {
+  font-size: 17px;
+  fill: #7a5530;
+  text-anchor: middle;
+  font-weight: 600;
+}
+.piece {
+  fill: url(#piece-face);
+  stroke: #6b4a26;
   stroke-width: 2;
+  filter: url(#piece-shadow);
+}
+.piece-ring {
+  fill: none;
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+.piece-ring.red {
+  stroke: #b71c1c;
+}
+.piece-ring.black {
+  stroke: #1a1a1a;
 }
 .piece.selected {
   stroke: #2e7d32;
@@ -217,6 +268,7 @@ const pieces = computed(() => {
   font-size: 26px;
   font-weight: 700;
   text-anchor: middle;
+  font-family: 'KaiTi', 'STKaiti', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
 }
 .label.red {
   fill: #b71c1c;
