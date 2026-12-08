@@ -81,8 +81,8 @@ watch(
 }
 h2 {
   margin: 0;
-  padding: 8px 12px;
-  font-size: 1rem;
+  padding: 6px 10px;
+  font-size: 0.9rem;
   border-bottom: 1px solid #e6d3ad;
 }
 .scroller {
@@ -104,17 +104,17 @@ h2 {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.92rem;
+  font-size: 0.86rem;
 }
 th {
   width: 2.5em;
-  padding: 3px 4px 3px 12px;
+  padding: 2px 4px 2px 10px;
   text-align: right;
   font-weight: 400;
   opacity: 0.6;
 }
 td {
-  padding: 3px 8px;
+  padding: 2px 6px;
   white-space: nowrap;
 }
 td:nth-child(2) {

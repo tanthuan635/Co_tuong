@@ -41,8 +41,8 @@ watch(
   z-index: 10;
 }
 .dialog {
-  width: min(360px, 100%);
-  padding: 20px 22px;
+  width: min(320px, 100%);
+  padding: 16px 18px;
   border-radius: 12px;
   background: #fdf6e6;
   border-top: 6px solid #8a6a43;
@@ -69,10 +69,10 @@ watch(
 }
 h2 {
   margin: 0 0 6px;
-  font-size: 1.4rem;
+  font-size: 1.2rem;
 }
 p {
-  margin: 0 0 16px;
+  margin: 0 0 12px;
 }
 .actions {
   display: flex;
@@ -82,8 +82,8 @@ p {
 }
 button {
   font: inherit;
-  min-height: 44px;
-  padding: 8px 18px;
+  min-height: 38px;
+  padding: 6px 14px;
   border: 1px solid #8a6a43;
   border-radius: 8px;
   background: #fff;

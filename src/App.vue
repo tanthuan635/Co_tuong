@@ -475,6 +475,9 @@ function onLoadFen(fen: string) {
 </template>
 
 <style>
+html {
+  font-size: 14px;
+}
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
@@ -485,22 +488,22 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 16px;
+  gap: 8px;
+  padding: 12px;
 }
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 560px) 240px;
-  gap: 16px;
+  grid-template-columns: minmax(0, 460px) 200px;
+  gap: 12px;
   width: 100%;
-  max-width: 820px;
+  max-width: 680px;
   align-items: start;
 }
 .play {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
 }
 .board-wrap {
@@ -508,43 +511,43 @@ body {
 }
 .history {
   /* Cao bằng khoảng bàn cờ trên màn hình rộng */
-  height: min(640px, 80vh);
-  margin-top: 42px;
+  height: min(540px, 78vh);
+  margin-top: 32px;
 }
 /* Màn hình hẹp (điện thoại, tablet dọc): lịch sử nước đi xuống dưới bàn cờ */
-@media (max-width: 860px) {
+@media (max-width: 720px) {
   .app {
-    padding: 10px 8px;
-    gap: 10px;
+    padding: 8px 6px;
+    gap: 6px;
   }
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 560px;
+    max-width: 460px;
   }
   .history {
-    height: 220px;
+    height: 180px;
     margin-top: 0;
   }
   h1 {
-    font-size: 1.35rem;
+    font-size: 1.2rem;
   }
   .game-header {
-    max-width: 560px;
+    max-width: 460px;
   }
   .game-header h1 {
-    font-size: 1.2rem;
+    font-size: 1.05rem;
   }
   .game-header .mode {
     font-size: 0.8rem;
   }
   .status {
-    min-height: 28px;
-    font-size: 1.05rem;
+    min-height: 24px;
+    font-size: 0.95rem;
   }
 }
 h1 {
   margin: 0;
-  font-size: 1.8rem;
+  font-size: 1.5rem;
   letter-spacing: 0.02em;
 }
 .game-header {
@@ -553,16 +556,16 @@ h1 {
   align-items: center;
   gap: 8px;
   width: 100%;
-  max-width: 820px;
+  max-width: 680px;
 }
 .game-header h1 {
-  font-size: 1.5rem;
+  font-size: 1.25rem;
 }
 .game-header .back {
   justify-self: start;
   font: inherit;
-  min-height: 40px;
-  padding: 4px 12px;
+  min-height: 32px;
+  padding: 3px 10px;
   border: 1px solid #8a6a43;
   border-radius: 8px;
   background: #fdf3dc;
@@ -578,9 +581,9 @@ h1 {
 .status {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 32px;
-  font-size: 1.15rem;
+  gap: 8px;
+  min-height: 26px;
+  font-size: 1rem;
   font-weight: 600;
 }
 .status.over {
@@ -592,7 +595,7 @@ h1 {
 .check-badge {
   background: #c62828;
   color: #fff;
-  padding: 2px 12px;
+  padding: 1px 10px;
   border-radius: 999px;
   animation: pulse 0.6s ease-in-out 2;
 }
@@ -616,14 +619,20 @@ h1 {
 }
 .controls button {
   font: inherit;
-  min-height: 44px;
-  min-width: 64px;
-  padding: 6px 16px;
+  min-height: 36px;
+  min-width: 56px;
+  padding: 4px 12px;
   border: 1px solid #8a6a43;
   border-radius: 6px;
   background: #fdf3dc;
   color: inherit;
   cursor: pointer;
+}
+/* Màn hình cảm ứng: giữ nút đủ to để chạm */
+@media (pointer: coarse) {
+  .controls button {
+    min-height: 40px;
+  }
 }
 .controls button:disabled {
   opacity: 0.5;
@@ -641,9 +650,9 @@ h1 {
 }
 .link-button {
   font: inherit;
-  min-height: 36px;
+  min-height: 30px;
   margin-left: 6px;
-  padding: 2px 10px;
+  padding: 2px 8px;
   border: 1px solid #b71c1c;
   border-radius: 6px;
   background: #fff;
@@ -651,8 +660,8 @@ h1 {
   cursor: pointer;
 }
 .credits {
-  margin-top: 8px;
-  max-width: 560px;
+  margin-top: 6px;
+  max-width: 460px;
   font-size: 0.75rem;
   opacity: 0.7;
   text-align: center;

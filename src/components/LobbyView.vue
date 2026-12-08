@@ -143,36 +143,36 @@ function start() {
 <style scoped>
 .lobby {
   width: 100%;
-  max-width: 560px;
+  max-width: 440px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 .hero {
   text-align: center;
-  padding: 8px 0 0;
+  padding: 4px 0 0;
 }
 .hero-pieces {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 6px;
+  gap: 10px;
+  margin-bottom: 4px;
 }
 .hero-piece {
-  width: 64px;
-  height: 64px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 34px;
+  font-size: 24px;
   font-weight: 700;
   background: radial-gradient(circle at 40% 35%, #fffaf0, #f6e7c6 70%, #e3cd9f);
   border: 2px solid #6b4a26;
   box-shadow:
-    0 3px 6px rgba(58, 36, 16, 0.35),
-    inset 0 0 0 5px #f6e7c6,
-    inset 0 0 0 6.5px currentColor;
+    0 2px 5px rgba(58, 36, 16, 0.35),
+    inset 0 0 0 4px #f6e7c6,
+    inset 0 0 0 5px currentColor;
   font-family: 'KaiTi', 'STKaiti', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
 }
 .hero-piece.red {
@@ -190,7 +190,7 @@ function start() {
 }
 h1 {
   margin: 0;
-  font-size: 2.2rem;
+  font-size: 1.7rem;
   letter-spacing: 0.02em;
 }
 .tagline {
@@ -201,14 +201,14 @@ h1 {
   background: #fdf6e6;
   border: 1px solid #d9c29a;
   border-radius: 12px;
-  padding: 14px 16px 16px;
+  padding: 10px 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 h2 {
-  margin: 4px 0 0;
-  font-size: 0.85rem;
+  margin: 2px 0 0;
+  font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   opacity: 0.7;
@@ -227,7 +227,7 @@ button {
   border-radius: 10px;
 }
 .segmented button {
-  min-height: 44px;
+  min-height: 34px;
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -245,9 +245,9 @@ button {
 .level {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 6px 12px;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 10px;
   text-align: left;
   background: #fff;
   border: 1.5px solid #e2cfa9;
@@ -266,8 +266,8 @@ button {
 }
 .level-num {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -297,8 +297,8 @@ button {
   flex: none;
 }
 .level-stars i {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: #e2cfa9;
 }
@@ -320,8 +320,8 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  min-height: 72px;
-  padding: 8px 4px;
+  min-height: 54px;
+  padding: 6px 4px;
   background: #fff;
   border: 1.5px solid #e2cfa9;
   border-radius: 10px;
@@ -332,8 +332,8 @@ button {
   box-shadow: inset 0 0 0 1px #5b3a1a;
 }
 .swatch {
-  width: 22px;
-  height: 22px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   border: 2px solid #fdf3dc;
   box-shadow: 0 0 0 1px #6b4a26;
@@ -360,12 +360,12 @@ button {
   bottom: 10px;
   z-index: 1;
   margin-top: 6px;
-  min-height: 52px;
+  min-height: 42px;
   border: none;
   border-radius: 10px;
   background: #b71c1c;
   color: #fff;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   box-shadow: 0 3px 0 #7f1212;
@@ -382,8 +382,8 @@ button {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 12px 16px;
-  min-height: 56px;
+  padding: 8px 12px;
+  min-height: 44px;
   text-align: left;
   background: #2e5d34;
   color: #fff;
@@ -405,8 +405,8 @@ button {
   background: #fdf6e6;
   border: 1px solid #d9c29a;
   border-radius: 12px;
-  padding: 10px 16px;
-  font-size: 0.92rem;
+  padding: 8px 12px;
+  font-size: 0.9rem;
 }
 .rules summary {
   cursor: pointer;
@@ -421,12 +421,12 @@ button {
 }
 @media (max-width: 420px) {
   h1 {
-    font-size: 1.8rem;
+    font-size: 1.5rem;
   }
   .hero-piece {
-    width: 52px;
-    height: 52px;
-    font-size: 28px;
+    width: 40px;
+    height: 40px;
+    font-size: 21px;
   }
   .level-desc {
     font-size: 0.8rem;

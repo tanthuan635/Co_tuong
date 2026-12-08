@@ -36,8 +36,8 @@ const opposite = (c: Color): Color => (c === 'red' ? 'black' : 'red')
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 36px;
-  padding: 4px 10px;
+  min-height: 28px;
+  padding: 2px 8px;
   box-sizing: border-box;
   border-radius: 8px;
   border: 1px solid transparent;
@@ -48,8 +48,8 @@ const opposite = (c: Color): Color => (c === 'red' ? 'black' : 'red')
   border-color: #d9c29a;
 }
 .chip {
-  width: 14px;
-  height: 14px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   flex: none;
   border: 2px solid #fdf3dc;
@@ -66,7 +66,7 @@ const opposite = (c: Color): Color => (c === 'red' ? 'black' : 'red')
   white-space: nowrap;
 }
 .turn {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   color: #1565c0;
   white-space: nowrap;
 }
@@ -100,12 +100,12 @@ const opposite = (c: Color): Color => (c === 'red' ? 'black' : 'red')
   min-width: 0;
 }
 .cap {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   display: inline-grid;
   place-items: center;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 700;
   background: #f6e7c6;
   border: 1px solid #b08a5a;
