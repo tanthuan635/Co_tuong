@@ -27,6 +27,7 @@ const DESCRIPTIONS: Record<number, string> = {
 }
 
 const levels = computed(() => LEVELS.map((l) => ({ ...l, description: DESCRIPTIONS[l.level] ?? '' })))
+const currentLevel = computed(() => levels.value.find((l) => l.level === level.value) ?? levels.value[0]!)
 
 const COLORS: { value: ColorChoice; label: string; hint: string }[] = [
   { value: 'red', label: 'Đỏ', hint: 'Đi trước' },
@@ -41,6 +42,7 @@ function start() {
 
 <template>
   <section class="lobby" aria-labelledby="lobby-title">
+    <div class="side">
     <header class="hero">
       <div class="hero-pieces" aria-hidden="true">
         <span class="hero-piece red">帥</span>
@@ -55,6 +57,19 @@ function start() {
       <span class="continue-title">Tiếp tục ván đang chơi</span>
       <span class="continue-detail">{{ savedGame.title }} · {{ savedGame.detail }}</span>
     </button>
+
+    <details class="rules">
+      <summary>Luật cơ bản</summary>
+      <ul>
+        <li><b>Tướng</b> và <b>Sĩ</b> chỉ đi trong cung. Hai tướng không được đối mặt trên cùng cột mà không có quân chắn.</li>
+        <li><b>Tượng</b> đi chéo 2 ô, không qua sông, bị cản nếu có quân ở giữa (mắt tượng).</li>
+        <li><b>Mã</b> đi chữ L, bị cản chân nếu có quân sát bên theo hướng đi thẳng.</li>
+        <li><b>Xe</b> đi thẳng bao xa cũng được. <b>Pháo</b> đi như xe, nhưng muốn ăn phải nhảy qua đúng 1 quân.</li>
+        <li><b>Tốt</b> chỉ tiến; qua sông rồi được đi ngang.</li>
+        <li>Chiếu bí hoặc làm đối phương hết nước đi là thắng. Chiếu mãi để lặp thế cờ thì bị xử thua.</li>
+      </ul>
+    </details>
+    </div>
 
     <div class="card">
       <h2>Chế độ</h2>
@@ -80,28 +95,18 @@ function start() {
       </div>
 
       <template v-if="mode === 'ai'">
-        <h2>Cấp độ</h2>
-        <div class="levels" role="radiogroup" aria-label="Cấp độ">
-          <button
-            v-for="l in levels"
-            :key="l.level"
-            type="button"
-            role="radio"
-            class="level"
-            :aria-checked="level === l.level"
-            :class="{ active: level === l.level }"
-            @click="level = l.level"
-          >
-            <span class="level-num">{{ l.level }}</span>
-            <span class="level-text">
-              <span class="level-name">{{ l.label }}</span>
-              <span class="level-desc">{{ l.description }}</span>
-            </span>
-            <span class="level-stars" :aria-label="`Độ khó ${l.level}/5`">
-              <i v-for="n in 5" :key="n" :class="{ on: n <= l.level }"></i>
-            </span>
-          </button>
+        <h2><label for="level-select">Cấp độ</label></h2>
+        <div class="select-wrap">
+          <select id="level-select" v-model.number="level" class="level-select">
+            <option v-for="l in levels" :key="l.level" :value="l.level">Cấp {{ l.level }} · {{ l.label }}</option>
+          </select>
         </div>
+        <p class="level-hint">
+          <span class="level-desc">{{ currentLevel.description }}</span>
+          <span class="level-stars" :aria-label="`Độ khó ${currentLevel.level}/5`">
+            <i v-for="n in 5" :key="n" :class="{ on: n <= currentLevel.level }"></i>
+          </span>
+        </p>
       </template>
       <p v-else class="pvp-note">Hai người chơi chung một máy, lần lượt đi quân. Bàn cờ quay theo màu bạn chọn.</p>
 
@@ -126,27 +131,35 @@ function start() {
       <button type="button" class="start" @click="start">Vào ván</button>
     </div>
 
-    <details class="rules">
-      <summary>Luật cơ bản</summary>
-      <ul>
-        <li><b>Tướng</b> và <b>Sĩ</b> chỉ đi trong cung. Hai tướng không được đối mặt trên cùng cột mà không có quân chắn.</li>
-        <li><b>Tượng</b> đi chéo 2 ô, không qua sông, bị cản nếu có quân ở giữa (mắt tượng).</li>
-        <li><b>Mã</b> đi chữ L, bị cản chân nếu có quân sát bên theo hướng đi thẳng.</li>
-        <li><b>Xe</b> đi thẳng bao xa cũng được. <b>Pháo</b> đi như xe, nhưng muốn ăn phải nhảy qua đúng 1 quân.</li>
-        <li><b>Tốt</b> chỉ tiến; qua sông rồi được đi ngang.</li>
-        <li>Chiếu bí hoặc làm đối phương hết nước đi là thắng. Chiếu mãi để lặp thế cờ thì bị xử thua.</li>
-      </ul>
-    </details>
   </section>
 </template>
 
 <style scoped>
 .lobby {
   width: 100%;
-  max-width: 440px;
+  max-width: 760px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  /* Màn hình rộng: đặt sảnh giữa màn hình theo chiều dọc */
+  min-height: calc(100vh - 90px);
+  align-content: center;
+}
+.side {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+/* Màn hình hẹp: xếp thành 1 cột */
+@media (max-width: 720px) {
+  .lobby {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 440px;
+    gap: 10px;
+    align-items: stretch;
+    min-height: 0;
+  }
 }
 .hero {
   text-align: center;
@@ -237,55 +250,44 @@ button {
   background: #5b3a1a;
   color: #fdf3dc;
 }
-.levels {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.select-wrap {
+  position: relative;
 }
-.level {
+.select-wrap::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid #5b3a1a;
+  border-bottom: 2px solid #5b3a1a;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.level-select {
+  width: 100%;
+  min-height: 38px;
+  padding: 4px 36px 4px 12px;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: #fff;
+  border: 1.5px solid #c9ad7f;
+  border-radius: 10px;
+  appearance: none;
+  cursor: pointer;
+}
+.level-select:focus-visible {
+  outline: 2px solid #5b3a1a;
+  outline-offset: 1px;
+}
+.level-hint {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 4px 10px;
-  text-align: left;
-  background: #fff;
-  border: 1.5px solid #e2cfa9;
-  border-radius: 10px;
-  transition:
-    border-color 120ms,
-    background-color 120ms;
-}
-.level:hover {
-  border-color: #b08a5a;
-}
-.level.active {
-  border-color: #5b3a1a;
-  background: #fbefd5;
-  box-shadow: inset 0 0 0 1px #5b3a1a;
-}
-.level-num {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  background: #eedcb8;
-}
-.level.active .level-num {
-  background: #5b3a1a;
-  color: #fdf3dc;
-}
-.level-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-}
-.level-name {
-  font-weight: 600;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -2px 2px 0;
 }
 .level-desc {
   font-size: 0.85rem;
