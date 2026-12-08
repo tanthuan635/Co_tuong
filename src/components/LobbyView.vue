@@ -91,7 +91,62 @@ function start() {
       >
     </div>
 
-    <!-- ---- Đầu trang: hoành phi treo + dòng phụ ---- -->
+    <!-- ---- Cổng gỗ mái ngói bao quanh sảnh: mái + xà ngang + hoành phi, 2 cột, khung cửa ---- -->
+    <div class="gate">
+    <div class="gate-top" aria-hidden="true">
+      <svg class="roof" viewBox="0 0 1000 120" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="roof-tile" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#d9733a" />
+            <stop offset="0.55" stop-color="#c25a26" />
+            <stop offset="1" stop-color="#9c3f17" />
+          </linearGradient>
+          <pattern id="roof-ribs" width="16" height="120" patternUnits="userSpaceOnUse">
+            <rect width="16" height="120" fill="url(#roof-tile)" />
+            <path d="M8 0 V120" stroke="#7d2f10" stroke-width="2.4" opacity="0.45" />
+            <path d="M0 0 V120" stroke="#f29a63" stroke-width="1.2" opacity="0.35" />
+          </pattern>
+          <linearGradient id="roof-wood" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#6b3317" />
+            <stop offset="1" stop-color="#3f1d0c" />
+          </linearGradient>
+        </defs>
+        <!-- Mái ngói dốc -->
+        <path class="roof-slope" d="M120 34 L880 34 L985 94 L15 94 Z" fill="url(#roof-ribs)" />
+        <!-- Hàng ngói diềm -->
+        <path d="M15 94 L985 94" stroke="#f0a36b" stroke-width="3" opacity="0.6" />
+        <!-- Diềm mái gỗ, hai đầu vểnh lên (đầu đao) -->
+        <path d="M4 86 Q14 98 30 96 L970 96 Q986 98 996 86 L992 108 L8 108 Z" fill="url(#roof-wood)" />
+        <!-- Nóc mái, hai đầu cong vút -->
+        <path
+          class="ridge"
+          d="M96 18 Q104 34 128 30 L872 30 Q896 34 904 18 Q912 30 898 40 L102 40 Q88 30 96 18 Z"
+          fill="#8f3a15"
+          stroke="#5c220a"
+          stroke-width="2"
+        />
+        <!-- Hoa văn mặt trăng giữa nóc -->
+        <circle cx="500" cy="22" r="11" fill="#e3bf62" stroke="#a8812f" stroke-width="2" />
+        <circle cx="500" cy="22" r="5" fill="none" stroke="#a8812f" stroke-width="1.6" />
+      </svg>
+      <!-- Xà ngang gỗ dưới mái, hoành phi treo vào đây -->
+      <div class="beam"></div>
+    </div>
+
+
+    <!-- ---- Hàng dưới: 2 cột trụ và khung cửa gỗ chứa 2 thẻ bằng nhau ---- -->
+    <div class="gate-body">
+    <div class="gleaf left" aria-hidden="true">
+      <span class="gleaf-panel"><i class="gleaf-motif"></i></span>
+      <span class="gleaf-slats"></span>
+      <span class="gleaf-panel"><i class="gleaf-motif"></i></span>
+    </div>
+    <div class="pillar left" aria-hidden="true">
+      <span class="pillar-tile"></span>
+      <span class="pillar-tile"></span>
+    </div>
+    <div class="gate-center">
+    <!-- ---- Đầu trang: hoành phi treo ---- -->
     <header class="masthead">
       <div class="plaque-wrap">
         <!-- Dây treo hai bên, chụm vào một cái đinh ở giữa -->
@@ -120,8 +175,7 @@ function start() {
       </div>
 
     </header>
-
-    <!-- ---- Hàng dưới: 2 thẻ bằng nhau ---- -->
+    <div class="door">
     <div class="panels">
       <section class="panel rules" aria-labelledby="rules-title">
         <h2 id="rules-title">Luật cơ bản</h2>
@@ -233,6 +287,19 @@ function start() {
         </div>
       </section>
     </div>
+    </div>
+    </div>
+    <div class="pillar right" aria-hidden="true">
+      <span class="pillar-tile"></span>
+      <span class="pillar-tile"></span>
+    </div>
+    <div class="gleaf right" aria-hidden="true">
+      <span class="gleaf-panel"><i class="gleaf-motif"></i></span>
+      <span class="gleaf-slats"></span>
+      <span class="gleaf-panel"><i class="gleaf-motif"></i></span>
+    </div>
+    </div>
+    </div>
   </section>
 </template>
 
@@ -249,7 +316,7 @@ function start() {
   position: relative;
   isolation: isolate;
   width: 100%;
-  max-width: 1100px;
+  max-width: 1340px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -455,6 +522,200 @@ function start() {
   stroke: #9c1f17;
   stroke-width: 1.4;
   stroke-linecap: round;
+}
+
+/* ---- Cổng gỗ mái ngói ---- */
+.gate {
+  --pillar-w: clamp(26px, 2.8vw, 44px);
+  /* bề rộng mỗi cánh cửa mở ra ngoài 2 cột */
+  --gleaf-w: clamp(64px, 7.2vw, 120px);
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.gate-top {
+  position: relative;
+  /* mái che phần cổng giữa (2 cột + khung cửa), không che 2 cánh đang mở */
+  width: calc(100% - 2 * var(--gleaf-w) - 2 * clamp(10px, 1.4vw, 22px));
+  margin: 0 auto;
+}
+.roof {
+  display: block;
+  width: calc(100% + 2 * var(--pillar-w));
+  margin-left: calc(-1 * var(--pillar-w));
+  height: 80px;
+  filter: drop-shadow(0 4px 4px rgba(60, 25, 8, 0.28));
+}
+.beam {
+  height: 12px;
+  margin: -2px calc(var(--pillar-w) * 0.2) 0;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #7a3d1b, #4f240f);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 210, 150, 0.25),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+}
+/* Phần giữa 2 cột: mảng song gỗ có hoành phi ở trên, khung cửa chứa 2 thẻ ở dưới */
+.gate-center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gate .masthead {
+  background:
+    repeating-linear-gradient(90deg, rgba(58, 26, 9, 0.55) 0 4px, transparent 4px 24px),
+    repeating-linear-gradient(0deg, rgba(58, 26, 9, 0.55) 0 4px, transparent 4px 24px),
+    linear-gradient(180deg, #9b5a2b, #84461f);
+  box-shadow: inset 0 0 0 2px rgba(58, 26, 9, 0.4);
+}
+.gate-body {
+  width: 100%;
+  display: grid;
+  grid-template-columns: var(--gleaf-w) var(--pillar-w) minmax(0, 1fr) var(--pillar-w) var(--gleaf-w);
+  align-items: stretch;
+  perspective: 1100px;
+  /* mép ngoài cánh cửa (gần người xem) phình ra theo phối cảnh: chừa chỗ để không lố khỏi màn hình */
+  padding: 0 clamp(10px, 1.4vw, 22px);
+  box-sizing: border-box;
+}
+/* Cột trụ màu kem, có ô gạch đỏ trang trí trên và dưới, đầu cột và chân cột */
+.pillar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 0;
+  /* Cột gỗ sơn nâu đỏ, có vân dọc và ánh sáng ở giữa cho tròn khối */
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 5px),
+    linear-gradient(90deg, #4a2010, #7e3a19 30%, #a95a2c 50%, #7a3818 75%, #431c0d);
+  border: 1px solid #3a180a;
+  box-shadow: 0 6px 12px rgba(60, 25, 8, 0.3);
+}
+.pillar::before,
+.pillar::after {
+  content: '';
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  height: 10px;
+  /* đầu cột, chân cột bằng đồng */
+  background: linear-gradient(180deg, #f0d27a, #b8892f);
+  border: 1px solid #7c5a1c;
+  border-radius: 2px;
+}
+.pillar::before {
+  top: -2px;
+}
+.pillar::after {
+  bottom: -2px;
+}
+/* Ô gỗ chạm trên cột: viền vàng đồng, giữa có bông hoa nhỏ */
+.pillar-tile {
+  width: 62%;
+  aspect-ratio: 1;
+  background:
+    radial-gradient(circle, #f0cd70 0 16%, transparent 17%),
+    radial-gradient(circle, transparent 0 34%, rgba(240, 205, 112, 0.7) 35% 41%, transparent 42%),
+    #5e2810;
+  border: 2px solid #d9b45a;
+  box-shadow: inset 0 0 0 2px #3a180a;
+}
+/* Khung cửa đang mở: lòng cửa tối phía sau 2 thẻ, 2 cánh cửa mở nghiêng ra hai bên */
+.door {
+  position: relative;
+  /* chừa đủ chỗ hai bên để thấy trọn 2 cánh cửa đang mở */
+  padding: 10px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 214, 150, 0.25), transparent 60%),
+    linear-gradient(180deg, #4a2412, #2e150a);
+  border-top: 3px solid #5c2c12;
+  box-shadow: inset 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+/* Cánh cửa gỗ sơn đỏ mở xoay ra phía người xem, đứng ngoài 2 cột:
+   ô chạm trên/dưới, chấn song dọc ở giữa, ke góc bằng đồng */
+.gleaf {
+  position: relative;
+  display: grid;
+  grid-template-rows: 22% 1fr 22%;
+  gap: 6%;
+  padding: 9% 10%;
+  margin-top: 4%;
+  background: linear-gradient(180deg, #b0461f, #8f3216 60%, #7a2a12);
+  border: 3px solid #5e1d0b;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 190, 140, 0.25),
+    0 10px 18px rgba(50, 18, 6, 0.35);
+}
+.gleaf.left {
+  transform-origin: right center;
+  transform: rotateY(32deg);
+}
+.gleaf.right {
+  transform-origin: left center;
+  transform: rotateY(-32deg);
+}
+/* ke góc đồng ở 4 góc + bản lề phía cột */
+.gleaf::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  pointer-events: none;
+  background:
+    linear-gradient(#e3bf62, #e3bf62) left top / 16px 3px no-repeat,
+    linear-gradient(#e3bf62, #e3bf62) left top / 3px 16px no-repeat,
+    linear-gradient(#e3bf62, #e3bf62) right top / 16px 3px no-repeat,
+    linear-gradient(#e3bf62, #e3bf62) right top / 3px 16px no-repeat,
+    linear-gradient(#e3bf62, #e3bf62) left bottom / 16px 3px no-repeat,
+    linear-gradient(#e3bf62, #e3bf62) left bottom / 3px 16px no-repeat,
+    linear-gradient(#e3bf62, #e3bf62) right bottom / 16px 3px no-repeat,
+    linear-gradient(#e3bf62, #e3bf62) right bottom / 3px 16px no-repeat;
+}
+.gleaf::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 22px;
+  transform: translateY(-50%);
+  border-radius: 3px;
+  background: linear-gradient(90deg, #b8892f, #f3d98a, #b8892f);
+}
+.gleaf.left::before {
+  right: -4px;
+}
+.gleaf.right::before {
+  left: -4px;
+}
+.gleaf-panel {
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #9a3a19, #842f14);
+  box-shadow:
+    inset 0 0 0 2px #5e1d0b,
+    inset 0 0 0 4px rgba(227, 191, 98, 0.45);
+}
+/* hoa văn chạm nổi giữa ô */
+.gleaf-motif {
+  width: 62%;
+  height: 46%;
+  border-radius: 50%;
+  border: 2px solid rgba(227, 191, 98, 0.85);
+  box-shadow:
+    inset 0 0 0 3px rgba(94, 29, 11, 0.6),
+    inset 0 0 0 5px rgba(227, 191, 98, 0.4);
+}
+/* chấn song dọc, nhìn xuyên qua thấy lòng tối phía sau */
+.gleaf-slats {
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, transparent 47%, #a8431f 47% 53%, transparent 53%),
+    repeating-linear-gradient(90deg, #a8431f 0 9px, #2a1309 9px 16px);
+  box-shadow: inset 0 0 0 2px #5e1d0b;
 }
 
 /* ---- Hàng dưới: 2 thẻ cùng kiểu, rộng bằng nhau, cao bằng nhau ---- */
@@ -840,7 +1101,7 @@ button {
     min-height: 0;
     justify-content: center;
     gap: clamp(10px, 2.2vh, 24px);
-    --fs: clamp(11.5px, min(1.9vh, 1.25vw), 16.5px);
+    --fs: clamp(11.5px, min(1.8vh, 1.15vw), 16px);
   }
   .masthead {
     gap: clamp(3px, 0.8vh, 8px);
@@ -866,6 +1127,20 @@ button {
   .corner {
     width: clamp(16px, 2.8vh, 26px);
     height: clamp(16px, 2.8vh, 26px);
+  }
+  /* Cổng co theo chiều cao màn hình */
+  .roof {
+    height: clamp(52px, 11vh, 104px);
+  }
+  .beam {
+    height: clamp(8px, 1.5vh, 13px);
+  }
+  .plaque-wrap {
+    padding-bottom: clamp(18px, 3.4vh, 32px);
+  }
+  .door {
+    padding-top: clamp(6px, 1.2vh, 12px);
+    padding-bottom: clamp(6px, 1.2vh, 12px);
   }
   /* Cao theo nội dung thẻ cao hơn (thẻ còn lại giãn bằng), cả khối căn giữa màn hình */
   .panels {
@@ -900,6 +1175,32 @@ button {
   }
   .decor-piece {
     opacity: 0.08;
+  }
+  /* Cổng gọn lại: giữ mái + hoành phi, bỏ 2 cột và cánh cửa để thẻ đủ rộng */
+  .gate {
+    --pillar-w: 0px;
+  }
+  .gate-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pillar,
+  .gleaf {
+    display: none;
+  }
+  .gate {
+    --gleaf-w: 0px;
+  }
+  .gate-body {
+    padding: 0;
+  }
+  .gate-top {
+    width: 100%;
+  }
+  .door {
+    padding: 8px;
+  }
+  .roof {
+    height: 52px;
   }
 }
 /* Điện thoại nhỏ: 2 nút chia đều, ẩn dòng chi tiết của nút Tiếp tục (vẫn có trong title) */
