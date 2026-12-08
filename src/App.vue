@@ -54,7 +54,7 @@ const statusText = computed(() => {
   const r = result.value
   switch (r.status) {
     case 'ongoing':
-      if (engineLoading.value) return 'Đang tải engine...'
+      if (engineLoading.value) return `Đang tải engine... ${loadingSeconds.value}s`
       if (thinking.value) return 'Máy đang nghĩ...'
       return vsAI.value
         ? position.value.turn === playerColor.value
@@ -114,6 +114,18 @@ onBeforeUnmount(() => {
 })
 
 const engineLoading = ref(false)
+/** Số giây đã chờ tải engine, hiện trong dòng trạng thái. */
+const loadingSeconds = ref(0)
+let loadingTimer: ReturnType<typeof setInterval> | null = null
+watch(engineLoading, (loading) => {
+  if (loadingTimer) clearInterval(loadingTimer)
+  loadingTimer = null
+  loadingSeconds.value = 0
+  if (loading) loadingTimer = setInterval(() => loadingSeconds.value++, 1000)
+})
+onBeforeUnmount(() => {
+  if (loadingTimer) clearInterval(loadingTimer)
+})
 const thinking = ref(false)
 const engineError = ref('')
 /** Lỗi do cấp 5 không chạy được: hiện nút gợi ý chuyển sang cấp 4. */

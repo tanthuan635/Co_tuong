@@ -6,8 +6,8 @@ import type { Engine, GameRequest, SearchInfo, SearchOptions } from '../types'
 import { checkFairySupport, engineThreads } from './support'
 import type { FairyRequest, FairyResponse } from './worker'
 
-/** Thời gian tối đa để tải + khởi động engine (file wasm khoảng 1,6 MB). */
-const INIT_TIMEOUT_MS = 30_000
+/** Thời gian tối đa để tải + khởi động engine (file wasm khoảng 1,6 MB, nén còn khoảng 0,6 MB). */
+export const INIT_TIMEOUT_MS = 12_000
 /** Ngoài movetime, chờ thêm chừng này trước khi coi engine bị treo. */
 const SEARCH_GRACE_MS = 10_000
 const DEFAULT_MOVETIME_MS = 2000
