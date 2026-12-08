@@ -24,7 +24,8 @@ async function plies(page: Page): Promise<number> {
   return page.locator('.move-list td').evaluateAll((tds) => tds.filter((td) => td.textContent!.trim() !== '').length)
 }
 
-test('môi trường WebKit và chơi với cấp 5', async ({ page }, testInfo) => {
+test('môi trường WebKit và chơi với cấp 5', async ({ page, baseURL }, testInfo) => {
+  console.log(`\n[${testInfo.project.name}] trang: ${baseURL}`)
   const errors = collectErrors(page)
   await page.goto('/')
 
