@@ -108,6 +108,7 @@ npm run build        # build production vào dist/
 npm run preview      # chạy thử bản build (có header COOP/COEP)
 npm run match:levels # đấu cặp các cấp minimax (lâu, khoảng 25 phút)
 npm run match:fairy  # Fairy-Stockfish vs cấp 4 (rất lâu, khoảng 1 giờ)
+npm run test:webkit  # build + kiểm tra trên WebKit (engine của Safari), khổ desktop và iPhone 14
 ```
 
 Ở chế độ dev có thêm ô nhập/xuất FEN để load thế cờ bất kỳ.

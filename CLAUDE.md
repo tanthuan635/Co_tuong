@@ -18,6 +18,8 @@ Trao đổi với mình bằng **tiếng Việt**. Code, tên biến và commit 
 - `npm run build`: build production (`npm run preview` để chạy thử bản build, có header COOP/COEP)
 - `npm run match:levels`: cho các cấp minimax đấu cặp (lâu, mặc định bị bỏ qua khi test)
 - `npm run match:fairy`: cho Fairy-Stockfish (cấp 5 và skill 10/5/0) đấu với cấp 4 (rất lâu)
+- `npm run test:webkit`: Playwright build + preview rồi kiểm tra trên WebKit (desktop và iPhone 14): cross-origin isolation, WASM SIMD, localStorage, chơi cấp 5. Cần `npx playwright install webkit` một lần.
+- Lưu ý WebKit: tạo nhiều worker cùng một URL dưới COEP có thể bị chặn, nên luồng con của Fairy-Stockfish dùng URL riêng (`?w=n`) và script chính truyền dạng Blob (xem `engine/fairy/worker.ts`).
 
 Trước khi báo xong một bước, **luôn chạy `npm run test:run` và `npm run typecheck`**, và cả hai phải pass.
 

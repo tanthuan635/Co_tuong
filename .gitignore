@@ -15,3 +15,7 @@ Thumbs.db
 # Engine Fairy-Stockfish được copy từ node_modules khi postinstall
 public/engine/*.js
 public/engine/*.wasm
+
+# Playwright
+test-results/
+playwright-report/
