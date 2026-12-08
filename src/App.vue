@@ -114,6 +114,52 @@ function playLevel(level: number) {
   onNewGame()
 }
 
+// ---- Chế độ dev: xem thử hộp thông báo kết thúc ván (không đổi tiến độ thật) ----
+
+type DialogState = {
+  title: string
+  detail: string
+  tone: 'win' | 'lose' | 'neutral'
+  unlocked: { level: number; label: string } | null
+  champion: boolean
+}
+const dialogPreview = ref<DialogState | null>(null)
+
+function previewDialog(kind: 'unlock' | 'champion') {
+  const next = Math.min(MAX_LEVEL, Math.max(2, maxUnlocked.value + 1))
+  dialogPreview.value = {
+    title: 'Bạn thắng!',
+    detail: 'Đen bị chiếu bí.',
+    tone: 'win',
+    unlocked: kind === 'unlock' ? { level: next, label: getLevel(next).label } : null,
+    champion: kind === 'champion',
+  }
+}
+
+/** Hộp thông báo đang hiện: bản xem thử (dev) hoặc kết quả ván thật. */
+const dialogState = computed<DialogState>(
+  () =>
+    dialogPreview.value ?? {
+      ...gameOverText.value,
+      unlocked: unlockedNow.value,
+      champion: championWin.value,
+    },
+)
+
+// Ở chế độ xem thử, mọi nút trong hộp chỉ đóng hộp (không vào ván, không đổi tiến độ)
+function onDialogNewGame() {
+  if (dialogPreview.value) dialogPreview.value = null
+  else onNewGame()
+}
+function onDialogPlayLevel(level: number) {
+  if (dialogPreview.value) dialogPreview.value = null
+  else playLevel(level)
+}
+function onDialogClose() {
+  if (dialogPreview.value) dialogPreview.value = null
+  else dialogOpen.value = false
+}
+
 const gameOverText = computed<{ title: string; detail: string; tone: 'win' | 'lose' | 'neutral' }>(() => {
   const r = result.value
   if (r.status === 'ongoing') return { title: '', detail: '', tone: 'neutral' }
@@ -495,18 +541,20 @@ function onLoadFen(fen: string) {
       <span>Tiến độ (dev): đã mở tới cấp {{ maxUnlocked }}</span>
       <button type="button" @click="setUnlocked(MAX_LEVEL)">Mở tất cả</button>
       <button type="button" @click="setUnlocked(1)">Reset tiến độ</button>
+      <button type="button" @click="previewDialog('unlock')">Xem thử: mở khoá</button>
+      <button type="button" @click="previewDialog('champion')">Xem thử: vô địch</button>
     </div>
 
     <GameOverDialog
-      :open="dialogOpen"
-      :title="gameOverText.title"
-      :detail="gameOverText.detail"
-      :tone="gameOverText.tone"
-      :unlocked="unlockedNow"
-      :champion="championWin"
-      @new-game="onNewGame"
-      @play-level="playLevel"
-      @close="dialogOpen = false"
+      :open="dialogOpen || !!dialogPreview"
+      :title="dialogState.title"
+      :detail="dialogState.detail"
+      :tone="dialogState.tone"
+      :unlocked="dialogState.unlocked"
+      :champion="dialogState.champion"
+      @new-game="onDialogNewGame"
+      @play-level="onDialogPlayLevel"
+      @close="onDialogClose"
     />
 
     <ConfirmDialog
@@ -719,7 +767,7 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  width: min(460px, 95vw);
+  width: min(710px, 95vw);
   font-size: 0.8rem;
   opacity: 0.8;
 }
