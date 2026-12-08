@@ -35,6 +35,26 @@ const COLORS: { value: ColorChoice; label: string; hint: string }[] = [
   { value: 'random', label: 'Ngẫu nhiên', hint: 'Bốc thăm' },
 ]
 
+const RULES: { glyph: string; name: string; text: string }[] = [
+  { glyph: '帥', name: 'Tướng', text: 'Đi 1 ô ngang/dọc trong cung. Hai tướng không được đối mặt trống trơn.' },
+  { glyph: '仕', name: 'Sĩ', text: 'Đi chéo 1 ô, chỉ trong cung.' },
+  { glyph: '相', name: 'Tượng', text: 'Đi chéo 2 ô, không qua sông, bị cản ở mắt tượng.' },
+  { glyph: '傌', name: 'Mã', text: 'Đi chữ L, bị cản chân bởi quân sát bên.' },
+  { glyph: '俥', name: 'Xe', text: 'Đi thẳng bao xa cũng được.' },
+  { glyph: '炮', name: 'Pháo', text: 'Đi như xe; muốn ăn phải nhảy qua đúng 1 quân.' },
+  { glyph: '兵', name: 'Tốt', text: 'Chỉ tiến; qua sông rồi được đi ngang.' },
+]
+
+/** Quân trang trí trôi nhẹ trên nền (vị trí theo % màn hình). */
+const DECOR: { glyph: string; color: Color; x: number; y: number; size: number; delay: number }[] = [
+  { glyph: '車', color: 'black', x: 6, y: 12, size: 64, delay: 0 },
+  { glyph: '炮', color: 'red', x: 88, y: 10, size: 56, delay: 1.5 },
+  { glyph: '馬', color: 'black', x: 92, y: 62, size: 70, delay: 3 },
+  { glyph: '兵', color: 'red', x: 4, y: 70, size: 52, delay: 2.2 },
+  { glyph: '象', color: 'black', x: 74, y: 84, size: 46, delay: 4 },
+  { glyph: '仕', color: 'red', x: 30, y: 4, size: 42, delay: 5 },
+]
+
 function start() {
   emit('start', { opponent: mode.value === 'pvp' ? 0 : level.value, color: color.value })
 }
@@ -42,33 +62,58 @@ function start() {
 
 <template>
   <section class="lobby" aria-labelledby="lobby-title">
+    <div class="decor" aria-hidden="true">
+      <span
+        v-for="(d, i) in DECOR"
+        :key="i"
+        class="decor-piece"
+        :class="d.color"
+        :style="{
+          left: `${d.x}%`,
+          top: `${d.y}%`,
+          width: `${d.size}px`,
+          height: `${d.size}px`,
+          fontSize: `${d.size * 0.52}px`,
+          animationDelay: `-${d.delay}s`,
+        }"
+        >{{ d.glyph }}</span
+      >
+    </div>
+
     <div class="side">
-    <header class="hero">
-      <div class="hero-pieces" aria-hidden="true">
-        <span class="hero-piece red">帥</span>
-        <span class="vs">vs</span>
-        <span class="hero-piece black">將</span>
-      </div>
-      <h1 id="lobby-title">Cờ Tướng</h1>
-      <p class="tagline">Chơi cờ tướng với máy ngay trên trình duyệt</p>
-    </header>
+      <header class="hero">
+        <div class="hero-pieces" aria-hidden="true">
+          <span class="hero-piece red">帥</span>
+          <span class="vs">VS</span>
+          <span class="hero-piece black">將</span>
+        </div>
+        <h1 id="lobby-title">Cờ Tướng</h1>
+        <p class="tagline">Đấu trí với máy ngay trên trình duyệt</p>
+        <ul class="chips">
+          <li>5 cấp độ</li>
+          <li>Chơi 2 người</li>
+          <li>Miễn phí</li>
+        </ul>
+      </header>
 
-    <button v-if="savedGame" type="button" class="continue" @click="emit('continue')">
-      <span class="continue-title">Tiếp tục ván đang chơi</span>
-      <span class="continue-detail">{{ savedGame.title }} · {{ savedGame.detail }}</span>
-    </button>
+      <button v-if="savedGame" type="button" class="continue" @click="emit('continue')">
+        <span class="continue-icon" aria-hidden="true">↻</span>
+        <span class="continue-text">
+          <span class="continue-title">Tiếp tục ván đang chơi</span>
+          <span class="continue-detail">{{ savedGame.title }} · {{ savedGame.detail }}</span>
+        </span>
+      </button>
 
-    <details class="rules">
-      <summary>Luật cơ bản</summary>
-      <ul>
-        <li><b>Tướng</b> và <b>Sĩ</b> chỉ đi trong cung. Hai tướng không được đối mặt trên cùng cột mà không có quân chắn.</li>
-        <li><b>Tượng</b> đi chéo 2 ô, không qua sông, bị cản nếu có quân ở giữa (mắt tượng).</li>
-        <li><b>Mã</b> đi chữ L, bị cản chân nếu có quân sát bên theo hướng đi thẳng.</li>
-        <li><b>Xe</b> đi thẳng bao xa cũng được. <b>Pháo</b> đi như xe, nhưng muốn ăn phải nhảy qua đúng 1 quân.</li>
-        <li><b>Tốt</b> chỉ tiến; qua sông rồi được đi ngang.</li>
-        <li>Chiếu bí hoặc làm đối phương hết nước đi là thắng. Chiếu mãi để lặp thế cờ thì bị xử thua.</li>
-      </ul>
-    </details>
+      <section class="rules" aria-labelledby="rules-title">
+        <h2 id="rules-title">Luật cơ bản</h2>
+        <ul>
+          <li v-for="r in RULES" :key="r.name">
+            <span class="rule-glyph" aria-hidden="true">{{ r.glyph }}</span>
+            <span><b>{{ r.name }}</b> · {{ r.text }}</span>
+          </li>
+        </ul>
+        <p class="rules-win">Chiếu bí hoặc làm đối phương hết nước đi là thắng. Chiếu mãi bị xử thua.</p>
+      </section>
     </div>
 
     <div class="card">
@@ -128,96 +173,214 @@ function start() {
         </button>
       </div>
 
-      <button type="button" class="start" @click="start">Vào ván</button>
+      <button type="button" class="start" @click="start">
+        <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+        Chơi ngay
+      </button>
     </div>
-
   </section>
 </template>
 
 <style scoped>
 .lobby {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   max-width: 760px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
+  gap: 18px;
   align-items: center;
-  /* Màn hình rộng: đặt sảnh giữa màn hình theo chiều dọc */
   min-height: calc(100vh - 90px);
   align-content: center;
 }
+
+/* ---- Nền trang trí: vân bàn cờ + quân trôi nhẹ ---- */
+.decor {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 248, 230, 0.85), rgba(243, 234, 216, 0) 65%),
+    repeating-linear-gradient(0deg, rgba(91, 58, 26, 0.07) 0 1px, transparent 1px 56px),
+    repeating-linear-gradient(90deg, rgba(91, 58, 26, 0.07) 0 1px, transparent 1px 56px),
+    linear-gradient(160deg, #f6ecd6, #ecdcbc);
+}
+.decor-piece {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 700;
+  opacity: 0.16;
+  background: radial-gradient(circle at 40% 35%, #fffaf0, #f0dcb4);
+  border: 2px solid #6b4a26;
+  font-family: 'KaiTi', 'STKaiti', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  animation: float 9s ease-in-out infinite alternate;
+}
+.decor-piece.red {
+  color: #b71c1c;
+}
+.decor-piece.black {
+  color: #1a1a1a;
+}
+@keyframes float {
+  from {
+    transform: translateY(-8px) rotate(-6deg);
+  }
+  to {
+    transform: translateY(10px) rotate(6deg);
+  }
+}
+
+/* ---- Cột trái ---- */
 .side {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-/* Màn hình hẹp: xếp thành 1 cột */
-@media (max-width: 720px) {
-  .lobby {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 440px;
-    gap: 10px;
-    align-items: stretch;
-    min-height: 0;
-  }
+  gap: 12px;
 }
 .hero {
   text-align: center;
-  padding: 4px 0 0;
 }
 .hero-pieces {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 4px;
 }
 .hero-piece {
-  width: 46px;
-  height: 46px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 24px;
+  font-size: 27px;
   font-weight: 700;
   background: radial-gradient(circle at 40% 35%, #fffaf0, #f6e7c6 70%, #e3cd9f);
   border: 2px solid #6b4a26;
   box-shadow:
-    0 2px 5px rgba(58, 36, 16, 0.35),
+    0 3px 6px rgba(58, 36, 16, 0.35),
     inset 0 0 0 4px #f6e7c6,
     inset 0 0 0 5px currentColor;
   font-family: 'KaiTi', 'STKaiti', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  animation: bob 3.2s ease-in-out infinite;
 }
 .hero-piece.red {
   color: #b71c1c;
-  transform: rotate(-8deg);
+  --tilt: -8deg;
 }
 .hero-piece.black {
   color: #1a1a1a;
-  transform: rotate(8deg);
+  --tilt: 8deg;
+  animation-delay: -1.6s;
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--tilt));
+  }
+  50% {
+    transform: translateY(-5px) rotate(var(--tilt));
+  }
 }
 .vs {
-  font-size: 0.9rem;
-  font-weight: 600;
-  opacity: 0.6;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fff;
+  background: #5b3a1a;
+  padding: 2px 7px;
+  border-radius: 999px;
 }
 h1 {
   margin: 0;
-  font-size: 1.7rem;
+  font-size: 2rem;
   letter-spacing: 0.02em;
+  color: #4a2c12;
+  text-shadow: 0 2px 0 rgba(255, 250, 235, 0.9);
 }
 .tagline {
   margin: 2px 0 0;
   opacity: 0.75;
 }
-.card {
-  background: #fdf6e6;
+.chips {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chips li {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 250, 235, 0.8);
+  border: 1px solid #d9c29a;
+  color: #6b4a26;
+}
+
+.rules {
+  background: rgba(253, 246, 230, 0.92);
   border: 1px solid #d9c29a;
   border-radius: 12px;
-  padding: 10px 12px 12px;
+  padding: 10px 14px 12px;
+}
+.rules h2 {
+  margin: 0 0 6px;
+}
+.rules ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.rules li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.rule-glyph {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #b71c1c;
+  background: #f6e7c6;
+  border: 1px solid #b08a5a;
+  font-family: 'KaiTi', 'STKaiti', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+}
+.rules-win {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed #d9c29a;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+/* ---- Cột phải: thiết lập ván ---- */
+.card {
+  background: rgba(253, 246, 230, 0.96);
+  border: 1px solid #d9c29a;
+  border-radius: 14px;
+  padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  box-shadow: 0 10px 28px rgba(58, 36, 16, 0.12);
 }
 h2 {
   margin: 2px 0 0;
@@ -240,7 +403,7 @@ button {
   border-radius: 10px;
 }
 .segmented button {
-  min-height: 34px;
+  min-height: 36px;
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -267,7 +430,7 @@ button {
 }
 .level-select {
   width: 100%;
-  min-height: 38px;
+  min-height: 40px;
   padding: 4px 36px 4px 12px;
   font: inherit;
   font-weight: 600;
@@ -299,8 +462,8 @@ button {
   flex: none;
 }
 .level-stars i {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #e2cfa9;
 }
@@ -322,11 +485,18 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  min-height: 54px;
+  min-height: 58px;
   padding: 6px 4px;
   background: #fff;
   border: 1.5px solid #e2cfa9;
   border-radius: 10px;
+  transition:
+    border-color 120ms,
+    transform 120ms;
+}
+.color:hover {
+  border-color: #b08a5a;
+  transform: translateY(-1px);
 }
 .color.active {
   border-color: #5b3a1a;
@@ -334,8 +504,8 @@ button {
   box-shadow: inset 0 0 0 1px #5b3a1a;
 }
 .swatch {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   border: 2px solid #fdf3dc;
   box-shadow: 0 0 0 1px #6b4a26;
@@ -356,45 +526,96 @@ button {
   font-size: 0.78rem;
   opacity: 0.65;
 }
+
+/* Nút chơi: nổi bật, có hiệu ứng sáng nhẹ */
 .start {
-  /* Dính ở đáy màn hình khi cuộn, để trên điện thoại luôn thấy nút vào ván */
   position: sticky;
   bottom: 10px;
   z-index: 1;
   margin-top: 6px;
-  min-height: 42px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   border: none;
-  border-radius: 10px;
-  background: #b71c1c;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #e0392f, #b71c1c);
   color: #fff;
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  box-shadow: 0 3px 0 #7f1212;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow:
+    0 4px 0 #7f1212,
+    0 8px 18px rgba(183, 28, 28, 0.35);
+  overflow: hidden;
+  transition:
+    transform 100ms,
+    box-shadow 100ms,
+    filter 120ms;
+}
+.start::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: shine 3.5s ease-in-out infinite;
+}
+@keyframes shine {
+  0%,
+  60% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 .start:hover {
-  background: #c62828;
+  filter: brightness(1.06);
 }
 .start:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #7f1212;
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 #7f1212,
+    0 4px 10px rgba(183, 28, 28, 0.3);
 }
+.play-icon {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
 .continue {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  gap: 10px;
   padding: 8px 12px;
-  min-height: 44px;
+  min-height: 48px;
   text-align: left;
-  background: #2e5d34;
+  background: linear-gradient(180deg, #3b7344, #2e5d34);
   color: #fff;
   border: none;
   border-radius: 12px;
   box-shadow: 0 3px 0 #1d3d22;
 }
 .continue:hover {
-  background: #356b3c;
+  filter: brightness(1.07);
+}
+.continue-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.2rem;
+  background: rgba(255, 255, 255, 0.18);
+}
+.continue-text {
+  display: flex;
+  flex-direction: column;
 }
 .continue-title {
   font-weight: 700;
@@ -403,35 +624,122 @@ button {
   font-size: 0.85rem;
   opacity: 0.85;
 }
-.rules {
-  background: #fdf6e6;
-  border: 1px solid #d9c29a;
-  border-radius: 12px;
-  padding: 8px 12px;
-  font-size: 0.9rem;
-}
-.rules summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.rules ul {
-  margin: 8px 0 2px;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-@media (max-width: 420px) {
-  h1 {
-    font-size: 1.5rem;
+
+/* ---- Màn hình rộng: to hơn ---- */
+@media (min-width: 960px) {
+  .lobby {
+    max-width: 940px;
+    gap: 36px;
   }
   .hero-piece {
-    width: 40px;
-    height: 40px;
-    font-size: 21px;
+    width: 72px;
+    height: 72px;
+    font-size: 38px;
+    box-shadow:
+      0 4px 8px rgba(58, 36, 16, 0.35),
+      inset 0 0 0 5px #f6e7c6,
+      inset 0 0 0 6.5px currentColor;
+  }
+  h1 {
+    font-size: 2.8rem;
+  }
+  .tagline {
+    font-size: 1.1rem;
+  }
+  .chips li {
+    font-size: 0.85rem;
+    padding: 3px 12px;
+  }
+  .rules ul,
+  .rules-win {
+    font-size: 0.95rem;
+  }
+  .rule-glyph {
+    width: 26px;
+    height: 26px;
+    font-size: 15px;
+  }
+  .card {
+    padding: 18px 20px 20px;
+    gap: 10px;
+  }
+  h2 {
+    font-size: 0.85rem;
+  }
+  .segmented button {
+    min-height: 44px;
+    font-size: 1.05rem;
+  }
+  .level-select {
+    min-height: 48px;
+    font-size: 1.1rem;
   }
   .level-desc {
-    font-size: 0.8rem;
+    font-size: 0.95rem;
+  }
+  .color {
+    min-height: 74px;
+  }
+  .color-label {
+    font-size: 1.1rem;
+  }
+  .swatch {
+    width: 22px;
+    height: 22px;
+  }
+  .start {
+    min-height: 58px;
+    font-size: 1.35rem;
+  }
+  .play-icon {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+/* ---- Màn hình hẹp: 1 cột ---- */
+@media (max-width: 720px) {
+  .lobby {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 440px;
+    gap: 10px;
+    align-items: stretch;
+    min-height: 0;
+  }
+  /* Điện thoại: thiết lập ván lên trước, luật chơi xuống cuối */
+  .card {
+    order: 1;
+  }
+  .rules {
+    order: 2;
+  }
+  .side {
+    display: contents;
+  }
+  .hero {
+    order: 0;
+  }
+  .continue {
+    order: 0;
+  }
+  h1 {
+    font-size: 1.7rem;
+  }
+  .hero-piece {
+    width: 44px;
+    height: 44px;
+    font-size: 23px;
+  }
+  .decor-piece {
+    opacity: 0.1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decor-piece,
+  .hero-piece,
+  .start::after {
+    animation: none;
   }
 }
 </style>
