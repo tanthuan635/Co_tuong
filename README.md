@@ -122,4 +122,5 @@ Nối repo GitHub vào Vercel là đủ; cấu hình nằm sẵn trong `vercel.j
 ## Ghi công và giấy phép
 
 - Cấp 5 dùng [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) của Fabian Fichter và các cộng tác viên, qua bản WebAssembly [fairy-stockfish.wasm](https://github.com/fairy-stockfish/fairy-stockfish.wasm) (package npm `fairy-stockfish-nnue.wasm`), phát hành theo GPL-3.0. Giấy phép và danh sách tác giả của engine nằm trong `public/engine/Copying.txt` và `public/engine/AUTHORS`.
+- Tiêu đề "Cờ Tướng" dùng font [Pattaya](https://fonts.google.com/specimen/Pattaya) (Cadson Demak, giấy phép SIL Open Font License 1.1), tự host qua package `@fontsource/pattaya`.
 - Mã nguồn của project này phát hành theo **GNU General Public License v3.0**, xem [LICENSE](LICENSE).
