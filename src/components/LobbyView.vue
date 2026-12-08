@@ -3,6 +3,7 @@
 import { computed, ref } from 'vue'
 import type { Color } from '../core/types'
 import { LEVELS } from '../engine/levels'
+import LevelSelect from './LevelSelect.vue'
 
 export type ColorChoice = Color | 'random'
 
@@ -27,7 +28,6 @@ const DESCRIPTIONS: Record<number, string> = {
 }
 
 const levels = computed(() => LEVELS.map((l) => ({ ...l, description: DESCRIPTIONS[l.level] ?? '' })))
-const currentLevel = computed(() => levels.value.find((l) => l.level === level.value) ?? levels.value[0]!)
 
 const COLORS: { value: ColorChoice; label: string; hint: string }[] = [
   { value: 'red', label: 'Đỏ', hint: 'Đi trước' },
@@ -140,18 +140,8 @@ function start() {
       </div>
 
       <template v-if="mode === 'ai'">
-        <h2><label for="level-select">Cấp độ</label></h2>
-        <div class="select-wrap">
-          <select id="level-select" v-model.number="level" class="level-select">
-            <option v-for="l in levels" :key="l.level" :value="l.level">Cấp {{ l.level }} · {{ l.label }}</option>
-          </select>
-        </div>
-        <p class="level-hint">
-          <span class="level-desc">{{ currentLevel.description }}</span>
-          <span class="level-stars" :aria-label="`Độ khó ${currentLevel.level}/5`">
-            <i v-for="n in 5" :key="n" :class="{ on: n <= currentLevel.level }"></i>
-          </span>
-        </p>
+        <h2 id="level-label">Cấp độ</h2>
+        <LevelSelect v-model="level" :options="levels" labelledby="level-label" />
       </template>
       <p v-else class="pvp-note">Hai người chơi chung một máy, lần lượt đi quân. Bàn cờ quay theo màu bạn chọn.</p>
 
@@ -413,63 +403,6 @@ button {
   background: #5b3a1a;
   color: #fdf3dc;
 }
-.select-wrap {
-  position: relative;
-}
-.select-wrap::after {
-  content: '';
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid #5b3a1a;
-  border-bottom: 2px solid #5b3a1a;
-  transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
-}
-.level-select {
-  width: 100%;
-  min-height: 40px;
-  padding: 4px 36px 4px 12px;
-  font: inherit;
-  font-weight: 600;
-  color: inherit;
-  background: #fff;
-  border: 1.5px solid #c9ad7f;
-  border-radius: 10px;
-  appearance: none;
-  cursor: pointer;
-}
-.level-select:focus-visible {
-  outline: 2px solid #5b3a1a;
-  outline-offset: 1px;
-}
-.level-hint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: -2px 2px 0;
-}
-.level-desc {
-  font-size: 0.85rem;
-  opacity: 0.7;
-}
-.level-stars {
-  display: flex;
-  gap: 3px;
-  flex: none;
-}
-.level-stars i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #e2cfa9;
-}
-.level-stars i.on {
-  background: #c0392b;
-}
 .pvp-note {
   margin: 0;
   font-size: 0.92rem;
@@ -669,13 +602,6 @@ button {
   .segmented button {
     min-height: 44px;
     font-size: 1.05rem;
-  }
-  .level-select {
-    min-height: 48px;
-    font-size: 1.1rem;
-  }
-  .level-desc {
-    font-size: 0.95rem;
   }
   .color {
     min-height: 74px;
