@@ -2,16 +2,25 @@
 // Hộp thông báo kết thúc ván.
 import { nextTick, ref, watch } from 'vue'
 
-const props = defineProps<{ open: boolean; title: string; detail: string; tone: 'win' | 'lose' | 'neutral' }>()
-const emit = defineEmits<{ newGame: []; close: [] }>()
+const props = defineProps<{
+  open: boolean
+  title: string
+  detail: string
+  tone: 'win' | 'lose' | 'neutral'
+  /** Cấp vừa được mở khoá nhờ ván này (nếu có). */
+  unlocked?: { level: number; label: string } | null
+  /** Thắng cấp cao nhất khi đã mở hết các cấp. */
+  champion?: boolean
+}>()
+const emit = defineEmits<{ newGame: []; close: []; playLevel: [level: number] }>()
 
-const primary = ref<HTMLButtonElement | null>(null)
+const dialogEl = ref<HTMLElement | null>(null)
 watch(
   () => props.open,
   async (open) => {
     if (open) {
       await nextTick()
-      primary.value?.focus()
+      dialogEl.value?.querySelector<HTMLButtonElement>('button.primary')?.focus()
     }
   },
 )
@@ -19,11 +28,35 @@ watch(
 
 <template>
   <div v-if="open" class="backdrop" @click.self="emit('close')" @keydown.esc="emit('close')">
-    <div class="dialog" :class="tone" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+    <div ref="dialogEl" class="dialog" :class="tone" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
       <h2 id="game-over-title">{{ title }}</h2>
       <p>{{ detail }}</p>
+
+      <div v-if="unlocked" class="banner unlock" role="status">
+        <span class="banner-icon" aria-hidden="true">🔓</span>
+        <span>Đã mở khoá cấp {{ unlocked.level }}: <b>{{ unlocked.label }}</b>!</span>
+      </div>
+      <div v-else-if="champion" class="banner champion" role="status">
+        <span class="banner-icon" aria-hidden="true">🏆</span>
+        <span><b>Vô địch!</b> Bạn đã thắng cấp cao nhất. Không còn cấp nào làm khó được bạn.</span>
+      </div>
+
       <div class="actions">
-        <button ref="primary" type="button" class="primary" @click="emit('newGame')">Ván mới</button>
+        <button
+          v-if="unlocked"
+          type="button"
+          class="primary"
+          @click="emit('playLevel', unlocked.level)"
+        >
+          Chơi cấp {{ unlocked.level }}
+        </button>
+        <button
+          type="button"
+          :class="{ primary: !unlocked }"
+          @click="emit('newGame')"
+        >
+          Ván mới
+        </button>
         <button type="button" @click="emit('close')">Xem lại bàn cờ</button>
       </div>
     </div>
@@ -73,6 +106,41 @@ h2 {
 }
 p {
   margin: 0 0 12px;
+}
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 0.95rem;
+  animation: glow 1.6s ease-in-out 2;
+}
+.banner-icon {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.banner.unlock {
+  background: #e7f3e4;
+  border: 1px solid #8cc084;
+  color: #1f4d24;
+}
+.banner.champion {
+  background: linear-gradient(135deg, #fff4cf, #ffe39a);
+  border: 1px solid #d9a92c;
+  color: #5a3d00;
+}
+@keyframes glow {
+  50% {
+    box-shadow: 0 0 0 4px rgba(140, 192, 132, 0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner {
+    animation: none;
+  }
 }
 .actions {
   display: flex;

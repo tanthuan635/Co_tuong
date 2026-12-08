@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Sảnh game: màn hình đầu tiên khi mở web. Chọn chế độ, cấp độ, màu quân rồi vào ván.
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Color } from '../core/types'
 import { LEVELS } from '../engine/levels'
 
@@ -11,11 +11,21 @@ const props = defineProps<{
   playerColor: Color
   /** Mô tả ván đang chơi dở (nếu có) để hiện nút "Tiếp tục". */
   savedGame: { title: string; detail: string } | null
+  /** Cấp cao nhất đã mở khoá (cấp lớn hơn bị khoá). */
+  maxUnlocked: number
 }>()
 const emit = defineEmits<{ start: [opts: { opponent: number; color: ColorChoice }]; continue: [] }>()
 
 const mode = ref<'ai' | 'pvp'>(props.opponent === 0 ? 'pvp' : 'ai')
-const level = ref(props.opponent === 0 ? 1 : props.opponent)
+const level = ref(props.opponent === 0 ? 1 : Math.min(props.opponent, props.maxUnlocked))
+// Tiến độ bị reset (chế độ dev) thì cấp đang chọn có thể bị khoá: lùi về cấp cao nhất đã mở
+watch(
+  () => props.maxUnlocked,
+  (max) => {
+    if (level.value > max) level.value = max
+  },
+)
+const isLocked = (lv: number) => lv > props.maxUnlocked
 const color = ref<ColorChoice>(props.playerColor)
 
 const DESCRIPTIONS: Record<number, string> = {
@@ -149,13 +159,20 @@ function start() {
             role="radio"
             class="tile"
             :aria-checked="level === l.level"
+            :aria-disabled="isLocked(l.level)"
+            :disabled="isLocked(l.level)"
             :aria-describedby="level === l.level ? 'level-desc' : undefined"
-            :class="{ active: level === l.level }"
+            :aria-label="isLocked(l.level) ? `Cấp ${l.level} ${l.label}, đang khoá. Thắng cấp ${l.level - 1} để mở` : undefined"
+            :class="{ active: level === l.level, locked: isLocked(l.level) }"
             @click="level = l.level"
           >
+            <span v-if="isLocked(l.level)" class="tile-lock" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z" /></svg>
+            </span>
             <span class="tile-num">{{ l.level }}</span>
             <span class="tile-name">{{ l.label }}</span>
-            <span class="tile-stars" aria-hidden="true">
+            <span v-if="isLocked(l.level)" class="tile-unlock-hint">Thắng cấp {{ l.level - 1 }} để mở</span>
+            <span v-else class="tile-stars" aria-hidden="true">
               <i v-for="n in 5" :key="n" :class="{ on: n <= l.level }"></i>
             </span>
           </button>
@@ -449,6 +466,39 @@ button {
   border-color: #b08a5a;
   transform: translateY(-1px);
 }
+.tile.locked {
+  cursor: not-allowed;
+  background: #f3ead8;
+  border-style: dashed;
+  border-color: #cdb894;
+}
+.tile.locked:hover {
+  transform: none;
+  border-color: #cdb894;
+}
+.tile.locked .tile-num,
+.tile.locked .tile-name {
+  opacity: 0.45;
+}
+.tile-lock {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 15px;
+  height: 15px;
+}
+.tile-lock svg {
+  width: 100%;
+  height: 100%;
+  fill: #8a6a43;
+}
+.tile-unlock-hint {
+  font-size: 0.62rem;
+  line-height: 1.15;
+  text-align: center;
+  color: #8a6a43;
+  padding: 0 2px;
+}
 .tile.active {
   border-color: #5b3a1a;
   background: #fbefd5;
@@ -726,6 +776,13 @@ button {
   .tile-stars i {
     width: 6px;
     height: 6px;
+  }
+  .tile-unlock-hint {
+    font-size: 0.72rem;
+  }
+  .tile-lock {
+    width: 17px;
+    height: 17px;
   }
   .level-desc-box {
     font-size: 0.98rem;

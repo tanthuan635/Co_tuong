@@ -15,6 +15,7 @@ import { opposite, type Color, type Square } from './core/types'
 import { LEVELS, getLevel } from './engine/levels'
 import { MinimaxEngine } from './engine/minimax/MinimaxEngine'
 import { NO_MOVE, type Engine, type SearchInfo } from './engine/types'
+import { MAX_LEVEL, clampLevel, isQualifyingWin, loadProgress, outcomeOfWin, saveProgress } from './progress'
 import { clearSavedGame, loadSavedGame, loadSettings, saveGame, saveSettings } from './settings'
 
 // Ván dở lần trước (nếu có) được khôi phục để "Tiếp tục" từ sảnh
@@ -27,8 +28,10 @@ const game = shallowRef<Game>(restored?.game ?? createGame())
 const selected = ref<Square | null>(null)
 /** Màu người chơi cầm (luôn ở phía dưới bàn cờ). */
 const playerColor = ref<Color>(saved.playerColor)
-/** 0 = hai người chơi; 1..5 = đánh với máy ở cấp tương ứng. */
-const opponent = ref<number>(saved.opponent)
+/** Cấp cao nhất đã mở khoá (lưu localStorage). */
+const maxUnlocked = ref(loadProgress().maxUnlockedLevel)
+/** 0 = hai người chơi; 1..5 = đánh với máy ở cấp tương ứng. Cấp đã lưu mà còn khoá thì lùi về cấp đã mở. */
+const opponent = ref<number>(clampLevel(saved.opponent, maxUnlocked.value))
 watch([opponent, playerColor], () => saveSettings({ opponent: opponent.value, playerColor: playerColor.value }))
 
 const vsAI = computed(() => opponent.value > 0)
@@ -78,7 +81,38 @@ const statusText = computed(() => {
 // ---- Hộp thông báo kết thúc ván ----
 
 const dialogOpen = ref(false)
-watch(isOver, (over) => (dialogOpen.value = over))
+/** Cấp vừa mở khoá nhờ ván vừa thắng (hiện trong hộp thông báo). */
+const unlockedNow = ref<{ level: number; label: string } | null>(null)
+/** Thắng cấp cao nhất khi đã mở hết các cấp. */
+const championWin = ref(false)
+
+watch(isOver, (over) => {
+  unlockedNow.value = null
+  championWin.value = false
+  if (over && isQualifyingWin(game.value, opponent.value, playerColor.value)) {
+    const outcome = outcomeOfWin(maxUnlocked.value, opponent.value)
+    if (outcome.unlocked) {
+      setUnlocked(outcome.maxUnlocked)
+      unlockedNow.value = { level: outcome.unlocked, label: getLevel(outcome.unlocked).label }
+    }
+    championWin.value = outcome.champion
+  }
+  dialogOpen.value = over
+})
+
+function setUnlocked(level: number) {
+  maxUnlocked.value = level
+  saveProgress({ maxUnlockedLevel: level })
+  // Cấp đang chọn bị khoá (sau khi reset tiến độ) thì lùi về cấp cao nhất đã mở
+  const clamped = clampLevel(opponent.value, level)
+  if (clamped !== opponent.value) opponent.value = clamped
+}
+
+/** Nút "Chơi cấp N" trong hộp thông báo: vào ván mới ở cấp vừa mở, giữ màu quân. */
+function playLevel(level: number) {
+  opponent.value = level
+  onNewGame()
+}
 
 const gameOverText = computed<{ title: string; detail: string; tone: 'win' | 'lose' | 'neutral' }>(() => {
   const r = result.value
@@ -384,6 +418,7 @@ function onLoadFen(fen: string) {
       :opponent="opponent"
       :player-color="playerColor"
       :saved-game="savedGameInfo"
+      :max-unlocked="maxUnlocked"
       @start="startFromLobby"
       @continue="screen = 'game'"
     />
@@ -456,13 +491,21 @@ function onLoadFen(fen: string) {
     </div>
 
     <FenPanel v-if="isDev && screen === 'game'" ref="fenPanel" :fen="currentFen" @load="onLoadFen" />
+    <div v-if="isDev" class="dev-tools">
+      <span>Tiến độ (dev): đã mở tới cấp {{ maxUnlocked }}</span>
+      <button type="button" @click="setUnlocked(MAX_LEVEL)">Mở tất cả</button>
+      <button type="button" @click="setUnlocked(1)">Reset tiến độ</button>
+    </div>
 
     <GameOverDialog
       :open="dialogOpen"
       :title="gameOverText.title"
       :detail="gameOverText.detail"
       :tone="gameOverText.tone"
+      :unlocked="unlockedNow"
+      :champion="championWin"
       @new-game="onNewGame"
+      @play-level="playLevel"
       @close="dialogOpen = false"
     />
 
@@ -505,10 +548,10 @@ body {
 }
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 460px) 200px;
+  grid-template-columns: minmax(0, 460px) 230px;
   gap: 12px;
   width: 100%;
-  max-width: 680px;
+  max-width: 710px;
   align-items: start;
 }
 .play {
@@ -568,7 +611,7 @@ h1 {
   align-items: center;
   gap: 8px;
   width: 100%;
-  max-width: 680px;
+  max-width: 710px;
 }
 .game-header h1 {
   font-size: 1.25rem;
@@ -669,6 +712,20 @@ h1 {
   border-radius: 6px;
   background: #fff;
   color: #b71c1c;
+  cursor: pointer;
+}
+.dev-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: min(460px, 95vw);
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+.dev-tools button {
+  font: inherit;
+  padding: 2px 8px;
   cursor: pointer;
 }
 .credits {
