@@ -40,7 +40,8 @@ src/
                   #   search.ts, params.ts, worker.ts, MinimaxEngine.ts, match.ts (bộ đấu cặp)
     fairy/        # Fairy-Stockfish WASM (cấp 5): worker.ts, FairyStockfishEngine.ts, support.ts, uci.ts
   components/     # BoardView (SVG, quân trượt), MoveList, GameOverDialog, FenPanel (dev)
-  settings.ts     # lưu cấp độ + màu quân vào localStorage
+  settings.ts     # lưu cấp độ + màu quân + ván dở vào localStorage
+  progress.ts     # mở khoá cấp độ (maxUnlockedLevel, localStorage): hàm thuần + test
   App.vue
 scripts/copy-engine.mjs   # postinstall: copy engine vào public/engine/ (file .js/.wasm bị gitignore)
 docs/                     # ảnh chụp màn hình cho README
@@ -113,6 +114,12 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 ### Deploy
 - Vercel: `vercel.json` đặt `npm ci` + `npm run build`, xuất `dist/`, header COOP/COEP cho mọi trang, `application/wasm` cho `/engine/*.wasm`, cache dài cho `/assets/`.
 - Đã kiểm tra build sạch từ bản clone mới (`npm ci` + build) và import đúng chữ hoa/thường (Linux phân biệt).
+
+### Mở khoá cấp độ (`src/progress.ts`)
+- `maxUnlockedLevel` (mặc định 1) lưu ở key `co-tuong:progress:v1`. Thắng máy ở cấp N = maxUnlockedLevel thì mở N+1 (tối đa 5); thắng cấp thấp hơn không đổi gì.
+- Chỉ tính khi đánh với máy, ván bắt đầu từ thế cờ ban đầu (load FEN thì không), người chơi thắng do chiếu bí / đối phương hết nước / đối phương chiếu mãi. Có undo vẫn tính.
+- Cài đặt đã lưu mà chọn cấp chưa mở thì lùi về cấp cao nhất đã mở. Sảnh hiện cấp khoá (mờ, ổ khoá, "Thắng cấp N để mở"). Hộp kết thúc ván hiện "Đã mở khoá cấp…" + nút "Chơi cấp N", thắng cấp 5 khi đã mở hết thì chúc mừng riêng.
+- Chế độ dev: nút "Mở tất cả" / "Reset tiến độ". `test:webkit` dùng `page.addInitScript` đặt maxUnlockedLevel = 5 để test được cấp 5.
 
 ### Chưa làm / để sau
 - Luật đuổi mãi; đồng hồ.

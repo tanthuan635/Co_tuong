@@ -18,6 +18,8 @@ Web game cờ tướng chơi với máy, chạy hoàn toàn trên trình duyệt
 - Đi lại (khi đánh với máy thì lùi về lượt của mình), ván mới.
 - Quân trượt khi di chuyển (tắt nếu hệ điều hành bật "giảm chuyển động").
 - Giao diện co giãn tới điện thoại 360 px; nhớ cấp độ và màu quân đã chọn.
+- **Mở khoá cấp độ:** người mới chỉ chơi được cấp 1; thắng máy ở cấp cao nhất đã mở thì mở cấp kế tiếp (thắng cấp 5 khi đã mở hết thì có lời chúc mừng riêng). Chỉ tính ván đánh với máy bắt đầu từ thế cờ ban đầu; dùng đi lại vẫn tính. Tiến độ lưu trong trình duyệt (localStorage), không cần tài khoản.
+- Sảnh game: chọn chế độ, cấp độ, màu quân; ván dở được tự lưu để chơi tiếp.
 
 ## Cấp độ
 
