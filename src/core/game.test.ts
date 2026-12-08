@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { START_FEN, toFen, uciToMove } from './fen'
 import {
+  capturedBy,
   createGame,
   currentPosition,
   gameResult,
@@ -139,5 +140,18 @@ describe('Chiếu mãi', () => {
     const g = play(createGame(), ...cycle, ...cycle)
     expect(perpetualChecker(g)).toBeNull()
     expect(gameResult(g)).toEqual({ status: 'draw', reason: 'repetition' })
+  })
+})
+
+describe('capturedBy', () => {
+  it('chưa ăn quân nào', () => {
+    expect(capturedBy(createGame(), 'red')).toEqual([])
+  })
+
+  it('liệt kê quân bị ăn theo giá trị giảm dần', () => {
+    // Pháo Đỏ ăn mã b10, xe Đen ăn lại pháo; rồi pháo Đỏ còn lại ăn tốt e7
+    const g = play(createGame(), 'b3b10', 'a10b10', 'h3e3', 'h10g8', 'e3e7')
+    expect(capturedBy(g, 'red')).toEqual(['horse', 'pawn'])
+    expect(capturedBy(g, 'black')).toEqual(['cannon'])
   })
 })

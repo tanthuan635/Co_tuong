@@ -3,7 +3,7 @@
 
 import { START_FEN, parseFen, toFen } from './fen'
 import { getResult, isInCheck, isLegalMove, makeMove, type GameResult } from './rules'
-import { opposite, type Color, type Move, type Position } from './types'
+import { opposite, type Color, type Move, type PieceType, type Position } from './types'
 
 export interface Game {
   /** positions[0] là thế bắt đầu; positions[i + 1] = makeMove(positions[i], moves[i]). */
@@ -99,4 +99,27 @@ export function gameResult(game: Game): GameResult {
     return { status: 'draw', reason: 'repetition' }
   }
   return result
+}
+
+const CAPTURE_ORDER: readonly PieceType[] = ['chariot', 'cannon', 'horse', 'elephant', 'advisor', 'pawn', 'king']
+
+/**
+ * Các quân của bên đối phương mà `capturer` đã ăn (so thế bắt đầu với thế hiện tại),
+ * sắp theo giá trị giảm dần.
+ */
+export function capturedBy(game: Game, capturer: Color): PieceType[] {
+  const victim = opposite(capturer)
+  const count = (pos: Position) => {
+    const n = new Map<PieceType, number>()
+    for (const row of pos.board) for (const p of row) if (p && p.color === victim) n.set(p.type, (n.get(p.type) ?? 0) + 1)
+    return n
+  }
+  const before = count(game.positions[0]!)
+  const now = count(currentPosition(game))
+  const out: PieceType[] = []
+  for (const t of CAPTURE_ORDER) {
+    const lost = (before.get(t) ?? 0) - (now.get(t) ?? 0)
+    for (let i = 0; i < lost; i++) out.push(t)
+  }
+  return out
 }

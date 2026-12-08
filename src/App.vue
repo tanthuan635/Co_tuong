@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import BoardView from './components/BoardView.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
+import PlayerBar from './components/PlayerBar.vue'
 import FenPanel from './components/FenPanel.vue'
 import GameOverDialog from './components/GameOverDialog.vue'
 import MoveList from './components/MoveList.vue'
 import { moveToUci, toFen, uciToMove } from './core/fen'
-import { createGame, currentPosition, gameResult, lastMove, playMove, undo, type Game } from './core/game'
+import { capturedBy, createGame, currentPosition, gameResult, lastMove, playMove, undo, type Game } from './core/game'
 import { movesToVietnamese } from './core/notation'
 import { findKing, isInCheck, legalMovesFrom } from './core/rules'
 import { opposite, type Color, type Square } from './core/types'
@@ -231,11 +233,63 @@ function onNewGame() {
 
 function choosePlayerColor(c: Color) {
   if (c === playerColor.value) return
-  playerColor.value = c
-  selected.value = null
-  // Đổi màu khi đánh với máy thì bắt đầu ván mới cho rõ ràng
-  if (vsAI.value) onNewGame()
+  const apply = () => {
+    playerColor.value = c
+    selected.value = null
+    // Đổi màu khi đánh với máy thì bắt đầu ván mới cho rõ ràng
+    if (vsAI.value) onNewGame()
+  }
+  if (vsAI.value && gameInProgress.value) {
+    askConfirm('Đổi màu quân?', 'Đổi màu sẽ bắt đầu ván mới, ván đang chơi sẽ mất.', 'Đổi và chơi mới', apply)
+  } else apply()
 }
+
+// ---- Xác nhận trước khi bỏ ván đang chơi ----
+
+/** Ván đã có nước đi và chưa kết thúc. */
+const gameInProgress = computed(() => game.value.moves.length > 0 && !isOver.value)
+const confirmState = ref<{ title: string; message: string; confirmText: string; action: () => void } | null>(null)
+
+function askConfirm(title: string, message: string, confirmText: string, action: () => void) {
+  confirmState.value = { title, message, confirmText, action }
+}
+
+function onConfirm() {
+  const action = confirmState.value?.action
+  confirmState.value = null
+  action?.()
+}
+
+function requestNewGame() {
+  if (gameInProgress.value) askConfirm('Bắt đầu ván mới?', 'Ván đang chơi sẽ mất.', 'Ván mới', onNewGame)
+  else onNewGame()
+}
+
+// ---- Thanh người chơi trên/dưới bàn cờ ----
+
+const bottomColor = computed(() => playerColor.value)
+const topColor = computed(() => opposite(playerColor.value))
+const barName = (c: Color) => {
+  if (!vsAI.value) return colorName(c)
+  if (c === playerColor.value) return `Bạn (${colorName(c)})`
+  return `Máy cấp ${opponent.value} · ${levelLabel.value}`
+}
+
+// ---- Phím tắt: Ctrl/Cmd+Z đi lại, Esc bỏ chọn quân ----
+
+function onKeydown(e: KeyboardEvent) {
+  const target = e.target as HTMLElement | null
+  if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+  if (confirmState.value || dialogOpen.value) return
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault()
+    onUndo()
+  } else if (e.key === 'Escape') {
+    selected.value = null
+  }
+}
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 // Đổi cấp giữa ván: huỷ lượt nghĩ cũ (watcher bên dưới sẽ cho máy nghĩ lại với cấp mới).
 // Phải khai báo trước watcher kích hoạt máy để chạy trước trong cùng một lượt cập nhật.
@@ -281,20 +335,22 @@ function onLoadFen(fen: string) {
 
 <template>
   <main class="app">
-    <h1>Cờ Tướng</h1>
+    <header class="top">
+      <h1>Cờ Tướng</h1>
+    </header>
 
     <div class="setup">
       <label>
-        Đối thủ:
-        <select v-model.number="opponent">
-          <option :value="0">Hai người</option>
+        <span class="label-text">Đối thủ:</span>
+        <select v-model.number="opponent" aria-label="Đối thủ">
+          <option :value="0">Hai người chơi</option>
           <option v-for="l in LEVELS" :key="l.level" :value="l.level">
-            Máy cấp {{ l.level }} ({{ l.label }}){{ l.engine === 'fairy' ? ' · Fairy-Stockfish' : '' }}
+            Cấp {{ l.level }} · {{ l.label }}
           </option>
         </select>
       </label>
       <div class="side-picker" role="group" aria-label="Cầm quân">
-        <span>Cầm quân:</span>
+        <span class="label-text">Cầm quân:</span>
         <button type="button" :class="{ active: playerColor === 'red' }" @click="choosePlayerColor('red')">Đỏ</button>
         <button type="button" :class="{ active: playerColor === 'black' }" @click="choosePlayerColor('black')">
           Đen
@@ -309,6 +365,14 @@ function onLoadFen(fen: string) {
           <span v-if="!isOver && inCheck" class="check-badge">Chiếu!</span>
         </div>
 
+        <PlayerBar
+          :name="barName(topColor)"
+          :color="topColor"
+          :active="!isOver && position.turn === topColor"
+          :thinking="thinking && topColor === aiColor"
+          :captured="capturedBy(game, topColor)"
+        />
+
         <div class="board-wrap" :class="{ locked: thinking }">
           <BoardView
             :board="position.board"
@@ -321,9 +385,17 @@ function onLoadFen(fen: string) {
           />
         </div>
 
+        <PlayerBar
+          :name="barName(bottomColor)"
+          :color="bottomColor"
+          :active="!isOver && position.turn === bottomColor"
+          :thinking="thinking && bottomColor === aiColor && vsAI"
+          :captured="capturedBy(game, bottomColor)"
+        />
+
         <div class="controls">
-          <button type="button" :disabled="!canUndo" @click="onUndo">Đi lại</button>
-          <button type="button" @click="onNewGame">Ván mới</button>
+          <button type="button" :disabled="!canUndo" title="Ctrl+Z" @click="onUndo">↶ Đi lại</button>
+          <button type="button" @click="requestNewGame">Ván mới</button>
         </div>
 
         <p v-if="engineError" class="error">
@@ -356,6 +428,15 @@ function onLoadFen(fen: string) {
       :tone="gameOverText.tone"
       @new-game="onNewGame"
       @close="dialogOpen = false"
+    />
+
+    <ConfirmDialog
+      :open="!!confirmState"
+      :title="confirmState?.title ?? ''"
+      :message="confirmState?.message ?? ''"
+      :confirm-text="confirmState?.confirmText ?? ''"
+      @confirm="onConfirm"
+      @cancel="confirmState = null"
     />
 
     <footer class="credits">
@@ -421,11 +502,37 @@ body {
     margin-top: 0;
   }
   h1 {
-    font-size: 1.5rem;
+    font-size: 1.35rem;
+  }
+  /* Điện thoại: bỏ nhãn chữ để phần chọn đối thủ/màu quân gọn trên một hàng */
+  .setup .label-text {
+    display: none;
+  }
+  .setup {
+    gap: 8px;
+    flex-wrap: nowrap;
+    width: 100%;
+    max-width: 560px;
+  }
+  .setup label {
+    flex: 1;
+    min-width: 0;
+  }
+  .setup select {
+    width: 100%;
+  }
+  .status {
+    min-height: 28px;
+    font-size: 1.05rem;
   }
 }
 h1 {
   margin: 0;
+  font-size: 1.8rem;
+  letter-spacing: 0.02em;
+}
+.top {
+  text-align: center;
 }
 .setup {
   display: flex;
