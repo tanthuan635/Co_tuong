@@ -53,6 +53,25 @@ export function unlockAfterWin(maxUnlocked: number, level: number): number {
   return level === maxUnlocked ? Math.min(MAX_LEVEL, maxUnlocked + 1) : maxUnlocked
 }
 
+export interface WinOutcome {
+  /** Cấp cao nhất đã mở sau ván này. */
+  maxUnlocked: number
+  /** Cấp vừa được mở (null nếu không mở thêm). */
+  unlocked: number | null
+  /** Thắng cấp cao nhất khi đã mở hết các cấp: hiện lời chúc mừng riêng. */
+  champion: boolean
+}
+
+/** Kết quả của một ván thắng hợp lệ ở cấp `level`. */
+export function outcomeOfWin(maxUnlocked: number, level: number): WinOutcome {
+  const after = unlockAfterWin(maxUnlocked, level)
+  return {
+    maxUnlocked: after,
+    unlocked: after > maxUnlocked ? after : null,
+    champion: maxUnlocked === MAX_LEVEL && level === MAX_LEVEL,
+  }
+}
+
 /** Cấp được phép chọn: 0 (hai người) luôn mở; cấp chưa mở lùi về cấp cao nhất đã mở. */
 export function clampLevel(level: number, maxUnlocked: number): number {
   if (level <= 0) return 0

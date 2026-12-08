@@ -6,6 +6,7 @@ import {
   PROGRESS_STORAGE_KEY,
   clampLevel,
   isQualifyingWin,
+  outcomeOfWin,
   loadProgress,
   parseProgress,
   sanitizeUnlocked,
@@ -47,6 +48,20 @@ describe('unlockAfterWin', () => {
   it('thắng cấp thấp hơn thì không đổi', () => {
     expect(unlockAfterWin(3, 1)).toBe(3)
     expect(unlockAfterWin(3, 2)).toBe(3)
+  })
+})
+
+describe('outcomeOfWin', () => {
+  it('mở cấp mới khi thắng cấp cao nhất đã mở', () => {
+    expect(outcomeOfWin(1, 1)).toEqual({ maxUnlocked: 2, unlocked: 2, champion: false })
+    expect(outcomeOfWin(4, 4)).toEqual({ maxUnlocked: 5, unlocked: 5, champion: false })
+  })
+  it('thắng cấp thấp hơn: không mở gì, không chúc mừng', () => {
+    expect(outcomeOfWin(3, 2)).toEqual({ maxUnlocked: 3, unlocked: null, champion: false })
+    expect(outcomeOfWin(5, 4)).toEqual({ maxUnlocked: 5, unlocked: null, champion: false })
+  })
+  it('đã mở hết, thắng cấp 5 thì chúc mừng riêng', () => {
+    expect(outcomeOfWin(5, 5)).toEqual({ maxUnlocked: 5, unlocked: null, champion: true })
   })
 })
 
