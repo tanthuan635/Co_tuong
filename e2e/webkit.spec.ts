@@ -3,6 +3,9 @@
 // lỗi kèm nút chuyển sang cấp 4, và cấp 4 phải đi được nước.
 import { expect, test, type Page } from '@playwright/test'
 
+/** Khoá localStorage của tiến độ mở khoá cấp độ (xem src/progress.ts). */
+const PROGRESS_KEY = 'co-tuong:progress:v1'
+
 /** Lỗi console / lỗi JS không bắt được trong suốt lần chạy. */
 function collectErrors(page: Page): string[] {
   const errors: string[] = []
@@ -27,6 +30,8 @@ async function plies(page: Page): Promise<number> {
 test('môi trường WebKit và chơi với cấp 5', async ({ page, baseURL }, testInfo) => {
   console.log(`\n[${testInfo.project.name}] trang: ${baseURL}`)
   const errors = collectErrors(page)
+  // Mở sẵn cả 5 cấp trước khi trang chạy, để test được cấp 5 (người mới chỉ có cấp 1)
+  await page.addInitScript((key) => localStorage.setItem(key, JSON.stringify({ maxUnlockedLevel: 5 })), PROGRESS_KEY)
   await page.goto('/')
 
   const env = await page.evaluate(() => {
@@ -102,4 +107,32 @@ test('môi trường WebKit và chơi với cấp 5', async ({ page, baseURL }, 
   const unexpected = errors.filter((e) => !(path === 'fallback-level-4' && /SharedArrayBuffer|cross-origin/i.test(e)))
   console.log(`[${testInfo.project.name}] lỗi console: ${unexpected.length ? unexpected.join(' | ') : 'không có'}`)
   expect(unexpected, 'không được có lỗi trong console').toEqual([])
+})
+
+test('người mới vào: chỉ cấp 1 mở, cấp 2–5 bị khoá', async ({ page }, testInfo) => {
+  const errors = collectErrors(page)
+  await page.goto('/')
+  await expect(page.locator('.lobby')).toBeVisible()
+  await page.getByRole('radio', { name: 'Chơi với máy' }).click()
+
+  const tiles = page.locator('.tile')
+  await expect(tiles).toHaveCount(5)
+  await expect(tiles.nth(0)).toBeEnabled()
+  await expect(tiles.nth(0)).toHaveAttribute('aria-checked', 'true')
+  for (let lv = 2; lv <= 5; lv++) {
+    const tile = tiles.nth(lv - 1)
+    await expect(tile).toBeDisabled()
+    await expect(tile).toHaveClass(/locked/)
+    await expect(tile).toContainText(`Thắng cấp ${lv - 1} để mở`)
+    await expect(tile.locator('.tile-lock')).toBeVisible()
+  }
+  // Bấm vào ô khoá không đổi lựa chọn
+  await tiles.nth(4).click({ force: true })
+  await expect(page.locator('.level-desc-box')).toContainText('Cấp 1')
+  // Chế độ hai người luôn mở
+  await page.getByRole('radio', { name: 'Hai người chơi' }).click()
+  await expect(page.locator('.pvp-note')).toBeVisible()
+
+  console.log(`[${testInfo.project.name}] cấp bị khoá: 2–5 · lỗi console: ${errors.length ? errors.join(' | ') : 'không có'}`)
+  expect(errors).toEqual([])
 })
