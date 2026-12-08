@@ -1177,7 +1177,8 @@ button {
 /* ---- Màn hẹp (< 900px): 1 cột, cuộn bình thường; thẻ thiết lập lên trước thẻ luật ---- */
 @media (max-width: 899px) {
   .lobby {
-    max-width: 480px;
+    /* tablet rộng hơn một chút để bù phần 2 cột */
+    max-width: min(560px, 100%);
     gap: 12px;
   }
   .panels {
@@ -1202,16 +1203,33 @@ button {
   .decor-piece {
     opacity: 0.08;
   }
-  /* Cổng gọn lại: giữ mái + hoành phi, bỏ 2 cột và cánh cửa để thẻ đủ rộng */
+  /* Cổng gọn lại: giữ mái, hoành phi và 2 cột gỗ mảnh; bỏ 2 cánh cửa để thẻ đủ rộng */
   .gate {
-    --pillar-w: 0px;
+    --pillar-w: clamp(12px, 3vw, 22px);
   }
   .gate-body {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: var(--pillar-w) minmax(0, 1fr) var(--pillar-w);
   }
-  .pillar,
   .gleaf {
     display: none;
+  }
+  .pillar {
+    padding: 14px 0;
+  }
+  .pillar::before,
+  .pillar::after {
+    left: -3px;
+    right: -3px;
+    height: 7px;
+  }
+  .pillar-tile {
+    width: 70%;
+    border-width: 1px;
+  }
+  /* mái phủ đúng bề ngang cổng, không thò ra ngoài màn hình */
+  .roof {
+    width: 100%;
+    margin-left: 0;
   }
   .gate {
     --gleaf-w: 0px;
@@ -1227,6 +1245,24 @@ button {
   }
   .roof {
     height: 52px;
+  }
+}
+/* Điện thoại nhỏ: lề gọn hơn vì có thêm 2 cột; nút "Chơi ngay" luôn trên một dòng */
+@media (max-width: 420px) {
+  .door {
+    padding: 5px;
+  }
+  .panel {
+    padding: 0.85em 0.8em 0.9em;
+  }
+  .start {
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+    font-size: 1.02em;
+    gap: 0.4em;
+  }
+  .level-tiles {
+    gap: 0.35em;
   }
 }
 /* Điện thoại nhỏ: 2 nút chia đều, ẩn dòng chi tiết của nút Tiếp tục (vẫn có trong title) */
