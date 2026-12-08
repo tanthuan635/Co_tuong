@@ -54,11 +54,19 @@ async function init(baseUrl: string, threads: number) {
   const engineDir = `${baseUrl}engine/`
   const res = await fetch(`${engineDir}stockfish.js`)
   if (!res.ok) throw new Error(`Không tải được stockfish.js (HTTP ${res.status})`)
-  const factory = new Function(`${await res.text()}\nreturn Stockfish`)() as StockfishFactory
+  const source = await res.text()
+  const factory = new Function(`${source}\nreturn Stockfish`)() as StockfishFactory
   if (typeof factory !== 'function') throw new Error('stockfish.js không đúng định dạng')
+
+  // WebKit (Safari) chặn ngẫu nhiên các lần tạo worker lặp lại cùng một URL dưới COEP
+  // ("Worker load was blocked by Cross-Origin-Embedder-Policy"). Emscripten tạo nhiều luồng con
+  // từ cùng stockfish.worker.js, nên mỗi luồng con dùng một URL riêng; còn script chính được
+  // đưa cho luồng con dưới dạng Blob thay vì tải lại qua mạng.
+  let workerSeq = 0
   sf = await factory({
-    locateFile: (file: string) => engineDir + file,
-    mainScriptUrlOrBlob: `${engineDir}stockfish.js`,
+    locateFile: (file: string) =>
+      file === 'stockfish.worker.js' ? `${engineDir}${file}?w=${++workerSeq}` : engineDir + file,
+    mainScriptUrlOrBlob: new Blob([source], { type: 'text/javascript' }),
   })
   sf.addMessageListener(onLine)
   const uciok = waitFor((l) => l === 'uciok')
