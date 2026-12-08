@@ -5,6 +5,7 @@ import ConfirmDialog from './components/ConfirmDialog.vue'
 import PlayerBar from './components/PlayerBar.vue'
 import FenPanel from './components/FenPanel.vue'
 import GameOverDialog from './components/GameOverDialog.vue'
+import LobbyView, { type ColorChoice } from './components/LobbyView.vue'
 import MoveList from './components/MoveList.vue'
 import { moveToUci, toFen, uciToMove } from './core/fen'
 import { capturedBy, createGame, currentPosition, gameResult, lastMove, playMove, undo, type Game } from './core/game'
@@ -14,10 +15,15 @@ import { opposite, type Color, type Square } from './core/types'
 import { LEVELS, getLevel } from './engine/levels'
 import { MinimaxEngine } from './engine/minimax/MinimaxEngine'
 import { NO_MOVE, type Engine, type SearchInfo } from './engine/types'
-import { loadSettings, saveSettings } from './settings'
+import { clearSavedGame, loadSavedGame, loadSettings, saveGame, saveSettings } from './settings'
 
-const saved = loadSettings()
-const game = shallowRef<Game>(createGame())
+// Ván dở lần trước (nếu có) được khôi phục để "Tiếp tục" từ sảnh
+const restored = loadSavedGame()
+const saved = restored ?? loadSettings()
+
+/** Màn hình hiện tại: sảnh (mặc định khi mở web) hoặc bàn cờ. */
+const screen = ref<'lobby' | 'game'>('lobby')
+const game = shallowRef<Game>(restored?.game ?? createGame())
 const selected = ref<Square | null>(null)
 /** Màu người chơi cầm (luôn ở phía dưới bàn cờ). */
 const playerColor = ref<Color>(saved.playerColor)
@@ -231,19 +237,6 @@ function onNewGame() {
   lastInfo.value = null
 }
 
-function choosePlayerColor(c: Color) {
-  if (c === playerColor.value) return
-  const apply = () => {
-    playerColor.value = c
-    selected.value = null
-    // Đổi màu khi đánh với máy thì bắt đầu ván mới cho rõ ràng
-    if (vsAI.value) onNewGame()
-  }
-  if (vsAI.value && gameInProgress.value) {
-    askConfirm('Đổi màu quân?', 'Đổi màu sẽ bắt đầu ván mới, ván đang chơi sẽ mất.', 'Đổi và chơi mới', apply)
-  } else apply()
-}
-
 // ---- Xác nhận trước khi bỏ ván đang chơi ----
 
 /** Ván đã có nước đi và chưa kết thúc. */
@@ -265,6 +258,44 @@ function requestNewGame() {
   else onNewGame()
 }
 
+// ---- Sảnh ----
+
+// Lưu ván đang chơi dở; ván đã xong hoặc chưa đi nước nào thì xoá
+watch([game, opponent, playerColor], () => {
+  if (gameInProgress.value) saveGame({ game: game.value, opponent: opponent.value, playerColor: playerColor.value })
+  else clearSavedGame()
+})
+
+const modeLabel = computed(() => (vsAI.value ? `Cấp ${opponent.value} · ${levelLabel.value}` : 'Hai người chơi'))
+
+const savedGameInfo = computed(() =>
+  gameInProgress.value
+    ? {
+        title: vsAI.value ? `${modeLabel.value}, bạn cầm ${colorName(playerColor.value)}` : 'Hai người chơi',
+        detail: `${game.value.moves.length} nửa nước`,
+      }
+    : null,
+)
+
+function startFromLobby(opts: { opponent: number; color: ColorChoice }) {
+  const apply = () => {
+    opponent.value = opts.opponent
+    playerColor.value = opts.color === 'random' ? (Math.random() < 0.5 ? 'red' : 'black') : opts.color
+    onNewGame()
+    screen.value = 'game'
+  }
+  if (gameInProgress.value) askConfirm('Bắt đầu ván mới?', 'Ván đang chơi dở sẽ mất.', 'Ván mới', apply)
+  else apply()
+}
+
+function backToLobby() {
+  // Ván dở đã được lưu, quay lại sảnh có thể "Tiếp tục"
+  cancelThinking()
+  selected.value = null
+  dialogOpen.value = false
+  screen.value = 'lobby'
+}
+
 // ---- Thanh người chơi trên/dưới bàn cờ ----
 
 const bottomColor = computed(() => playerColor.value)
@@ -278,6 +309,7 @@ const barName = (c: Color) => {
 // ---- Phím tắt: Ctrl/Cmd+Z đi lại, Esc bỏ chọn quân ----
 
 function onKeydown(e: KeyboardEvent) {
+  if (screen.value !== 'game') return
   const target = e.target as HTMLElement | null
   if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
   if (confirmState.value || dialogOpen.value) return
@@ -305,9 +337,9 @@ watch(opponent, (level) => {
 // Tới lượt máy thì cho máy nghĩ. Theo dõi cả game để bắt trường hợp ván mới / undo
 // mà isAITurn không đổi giá trị (ví dụ máy cầm Đỏ và bấm Ván mới).
 watch(
-  [isAITurn, game, opponent],
+  [isAITurn, game, opponent, screen],
   () => {
-    if (isAITurn.value && !thinking.value) void askEngine()
+    if (screen.value === 'game' && isAITurn.value && !thinking.value) void askEngine()
   },
   { immediate: true },
 )
@@ -335,30 +367,22 @@ function onLoadFen(fen: string) {
 
 <template>
   <main class="app">
-    <header class="top">
+    <LobbyView
+      v-if="screen === 'lobby'"
+      :opponent="opponent"
+      :player-color="playerColor"
+      :saved-game="savedGameInfo"
+      @start="startFromLobby"
+      @continue="screen = 'game'"
+    />
+
+    <header v-if="screen === 'game'" class="game-header">
+      <button type="button" class="back" @click="backToLobby">← Sảnh</button>
       <h1>Cờ Tướng</h1>
+      <span class="mode">{{ modeLabel }}</span>
     </header>
 
-    <div class="setup">
-      <label>
-        <span class="label-text">Đối thủ:</span>
-        <select v-model.number="opponent" aria-label="Đối thủ">
-          <option :value="0">Hai người chơi</option>
-          <option v-for="l in LEVELS" :key="l.level" :value="l.level">
-            Cấp {{ l.level }} · {{ l.label }}
-          </option>
-        </select>
-      </label>
-      <div class="side-picker" role="group" aria-label="Cầm quân">
-        <span class="label-text">Cầm quân:</span>
-        <button type="button" :class="{ active: playerColor === 'red' }" @click="choosePlayerColor('red')">Đỏ</button>
-        <button type="button" :class="{ active: playerColor === 'black' }" @click="choosePlayerColor('black')">
-          Đen
-        </button>
-      </div>
-    </div>
-
-    <div class="layout">
+    <div v-if="screen === 'game'" class="layout">
       <div class="play">
         <div class="status" :class="{ over: isOver, thinking }" role="status">
           <span>{{ statusText }}</span>
@@ -419,7 +443,7 @@ function onLoadFen(fen: string) {
       />
     </div>
 
-    <FenPanel v-if="isDev" ref="fenPanel" :fen="currentFen" @load="onLoadFen" />
+    <FenPanel v-if="isDev && screen === 'game'" ref="fenPanel" :fen="currentFen" @load="onLoadFen" />
 
     <GameOverDialog
       :open="dialogOpen"
@@ -504,22 +528,14 @@ body {
   h1 {
     font-size: 1.35rem;
   }
-  /* Điện thoại: bỏ nhãn chữ để phần chọn đối thủ/màu quân gọn trên một hàng */
-  .setup .label-text {
-    display: none;
-  }
-  .setup {
-    gap: 8px;
-    flex-wrap: nowrap;
-    width: 100%;
+  .game-header {
     max-width: 560px;
   }
-  .setup label {
-    flex: 1;
-    min-width: 0;
+  .game-header h1 {
+    font-size: 1.2rem;
   }
-  .setup select {
-    width: 100%;
+  .game-header .mode {
+    font-size: 0.8rem;
   }
   .status {
     min-height: 28px;
@@ -531,21 +547,33 @@ h1 {
   font-size: 1.8rem;
   letter-spacing: 0.02em;
 }
-.top {
-  text-align: center;
-}
-.setup {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+.game-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 12px 20px;
+  gap: 8px;
+  width: 100%;
+  max-width: 820px;
 }
-.setup select {
+.game-header h1 {
+  font-size: 1.5rem;
+}
+.game-header .back {
+  justify-self: start;
   font: inherit;
-  min-height: 44px;
-  padding: 4px 8px;
-  border-radius: 6px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid #8a6a43;
+  border-radius: 8px;
+  background: #fdf3dc;
+  color: inherit;
+  cursor: pointer;
+}
+.game-header .mode {
+  justify-self: end;
+  font-size: 0.9rem;
+  opacity: 0.75;
+  text-align: right;
 }
 .status {
   display: flex;
@@ -586,8 +614,7 @@ h1 {
   align-items: center;
   gap: 8px;
 }
-.controls button,
-.side-picker button {
+.controls button {
   font: inherit;
   min-height: 44px;
   min-width: 64px;
@@ -601,15 +628,6 @@ h1 {
 .controls button:disabled {
   opacity: 0.5;
   cursor: default;
-}
-.side-picker {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.side-picker button.active {
-  background: #5b3a1a;
-  color: #fdf3dc;
 }
 .info {
   margin: 0;
