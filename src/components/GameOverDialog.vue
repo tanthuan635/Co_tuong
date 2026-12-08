@@ -28,7 +28,7 @@ watch(
 
 <template>
   <div v-if="open" class="backdrop" @click.self="emit('close')" @keydown.esc="emit('close')">
-    <div ref="dialogEl" class="dialog" :class="tone" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+    <div ref="dialogEl" class="dialog" :class="[tone, { champion }]" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
       <h2 id="game-over-title">{{ title }}</h2>
       <p>{{ detail }}</p>
 
@@ -75,6 +75,8 @@ watch(
 }
 .dialog {
   width: min(320px, 100%);
+  /* Tính cả padding vào bề rộng, để trên màn 360 px hộp không tràn ra lề */
+  box-sizing: border-box;
   padding: 16px 18px;
   border-radius: 12px;
   background: #fdf6e6;
@@ -85,6 +87,13 @@ watch(
 }
 .dialog.win {
   border-top-color: #2e7d32;
+}
+.dialog.champion {
+  border-top-color: #d9a92c;
+  background: linear-gradient(180deg, #fff8e1, #fdf6e6 45%);
+}
+.banner.champion .banner-icon {
+  font-size: 1.8rem;
 }
 .dialog.lose {
   border-top-color: #c62828;
@@ -116,6 +125,7 @@ p {
   border-radius: 10px;
   text-align: left;
   font-size: 0.95rem;
+  text-wrap: pretty;
   animation: glow 1.6s ease-in-out 2;
 }
 .banner-icon {
@@ -131,6 +141,27 @@ p {
   background: linear-gradient(135deg, #fff4cf, #ffe39a);
   border: 1px solid #d9a92c;
   color: #5a3d00;
+}
+/* Màn hình rộng: hộp to hơn cho cân với sảnh */
+@media (min-width: 960px) {
+  .dialog {
+    width: min(400px, 100%);
+    padding: 20px 24px;
+  }
+  h2 {
+    font-size: 1.45rem;
+  }
+  p {
+    font-size: 1.05rem;
+  }
+  .banner {
+    font-size: 1.02rem;
+    padding: 10px 12px;
+  }
+  button {
+    min-height: 42px;
+    padding: 6px 16px;
+  }
 }
 @keyframes glow {
   50% {

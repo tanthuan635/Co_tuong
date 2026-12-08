@@ -42,6 +42,8 @@ watch(
 }
 .dialog {
   width: min(300px, 100%);
+  /* Tính cả padding vào bề rộng, để trên màn 360 px hộp không tràn ra lề */
+  box-sizing: border-box;
   padding: 14px 16px;
   border-radius: 12px;
   background: #fdf6e6;
