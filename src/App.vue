@@ -458,7 +458,7 @@ function onLoadFen(fen: string) {
 </script>
 
 <template>
-  <main class="app">
+  <main class="app" :class="{ 'lobby-mode': screen === 'lobby' }">
     <LobbyView
       v-if="screen === 'lobby'"
       :opponent="opponent"
@@ -593,6 +593,16 @@ body {
   align-items: center;
   gap: 8px;
   padding: 12px;
+}
+/* Sảnh trên màn rộng đủ cao: trang cao đúng 1 màn hình, sảnh lấp phần còn lại (không cuộn).
+   Màn thấp hơn 600px hoặc hẹp hơn 900px thì cuộn bình thường. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .app.lobby-mode {
+    box-sizing: border-box;
+    /* min-height (không phải height): nếu nội dung vẫn cao hơn thì trang cuộn, không đè lên nhau */
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
 }
 .layout {
   display: grid;
