@@ -3,7 +3,6 @@
 import { computed, ref } from 'vue'
 import type { Color } from '../core/types'
 import { LEVELS } from '../engine/levels'
-import LevelSelect from './LevelSelect.vue'
 
 export type ColorChoice = Color | 'random'
 
@@ -28,6 +27,7 @@ const DESCRIPTIONS: Record<number, string> = {
 }
 
 const levels = computed(() => LEVELS.map((l) => ({ ...l, description: DESCRIPTIONS[l.level] ?? '' })))
+const currentLevel = computed(() => levels.value.find((l) => l.level === level.value) ?? levels.value[0]!)
 
 const COLORS: { value: ColorChoice; label: string; hint: string }[] = [
   { value: 'red', label: 'Đỏ', hint: 'Đi trước' },
@@ -141,7 +141,28 @@ function start() {
 
       <template v-if="mode === 'ai'">
         <h2 id="level-label">Cấp độ</h2>
-        <LevelSelect v-model="level" :options="levels" labelledby="level-label" />
+        <div class="level-tiles" role="radiogroup" aria-labelledby="level-label">
+          <button
+            v-for="l in levels"
+            :key="l.level"
+            type="button"
+            role="radio"
+            class="tile"
+            :aria-checked="level === l.level"
+            :aria-describedby="level === l.level ? 'level-desc' : undefined"
+            :class="{ active: level === l.level }"
+            @click="level = l.level"
+          >
+            <span class="tile-num">{{ l.level }}</span>
+            <span class="tile-name">{{ l.label }}</span>
+            <span class="tile-stars" aria-hidden="true">
+              <i v-for="n in 5" :key="n" :class="{ on: n <= l.level }"></i>
+            </span>
+          </button>
+        </div>
+        <p id="level-desc" class="level-desc-box" aria-live="polite">
+          <b>Cấp {{ currentLevel.level }} · {{ currentLevel.label }}:</b> {{ currentLevel.description }}
+        </p>
       </template>
       <p v-else class="pvp-note">Hai người chơi chung một máy, lần lượt đi quân. Bàn cờ quay theo màu bạn chọn.</p>
 
@@ -403,6 +424,90 @@ button {
   background: #5b3a1a;
   color: #fdf3dc;
 }
+.level-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 70px;
+  padding: 7px 2px 6px;
+  background: #fff;
+  border: 1.5px solid #e2cfa9;
+  border-radius: 10px;
+  transition:
+    border-color 120ms,
+    transform 120ms,
+    background-color 120ms;
+}
+.tile:hover {
+  border-color: #b08a5a;
+  transform: translateY(-1px);
+}
+.tile.active {
+  border-color: #5b3a1a;
+  background: #fbefd5;
+  box-shadow: inset 0 0 0 1px #5b3a1a;
+}
+/* Mũi nhọn nhỏ chỉ xuống ô mô tả */
+.tile.active::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  background: #fbefd5;
+  border-right: 1.5px solid #5b3a1a;
+  border-bottom: 1.5px solid #5b3a1a;
+  transform: translateX(-50%) rotate(45deg);
+}
+.tile-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: #5b3a1a;
+  background: #eedcb8;
+}
+.tile.active .tile-num {
+  color: #fdf3dc;
+  background: radial-gradient(circle at 40% 35%, #8a5a2c, #5b3a1a);
+}
+.tile-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+.tile-stars {
+  display: flex;
+  gap: 2px;
+}
+.tile-stars i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #e2cfa9;
+}
+.tile-stars i.on {
+  background: #c0392b;
+}
+.level-desc-box {
+  margin: 2px 0 0;
+  padding: 8px 12px;
+  font-size: 0.88rem;
+  background: #fbefd5;
+  border: 1.5px solid #5b3a1a;
+  border-radius: 10px;
+}
 .pvp-note {
   margin: 0;
   font-size: 0.92rem;
@@ -605,6 +710,26 @@ button {
   }
   .color {
     min-height: 74px;
+  }
+  .tile {
+    min-height: 88px;
+    gap: 5px;
+  }
+  .tile-num {
+    width: 32px;
+    height: 32px;
+    font-size: 1.05rem;
+  }
+  .tile-name {
+    font-size: 0.95rem;
+  }
+  .tile-stars i {
+    width: 6px;
+    height: 6px;
+  }
+  .level-desc-box {
+    font-size: 0.98rem;
+    padding: 10px 14px;
   }
   .color-label {
     font-size: 1.1rem;
