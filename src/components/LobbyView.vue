@@ -207,7 +207,8 @@ function start() {
 
       <section class="panel setup" aria-label="Thiết lập ván">
         <h2>Chế độ</h2>
-        <div class="segmented" role="radiogroup" aria-label="Chế độ chơi">
+        <div class="segmented" :class="{ right: mode === 'pvp' }" role="radiogroup" aria-label="Chế độ chơi">
+          <span class="seg-thumb" aria-hidden="true"></span>
           <button
             type="button"
             role="radio"
@@ -837,6 +838,7 @@ button {
 
 /* Thẻ thiết lập */
 .segmented {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.3em;
@@ -845,15 +847,37 @@ button {
   border-radius: 0.7em;
 }
 .segmented button {
+  position: relative;
+  z-index: 1;
   min-height: 2.7em;
   border: none;
   border-radius: 0.55em;
   background: transparent;
   font-weight: 600;
+  transition: color 220ms ease;
 }
 .segmented button.active {
-  background: #5b3a1a;
   color: #fdf3dc;
+}
+/* Thanh nền trượt qua lại dưới nút đang chọn */
+.seg-thumb {
+  position: absolute;
+  top: 0.3em;
+  bottom: 0.3em;
+  left: 0.3em;
+  width: calc((100% - 0.9em) / 2);
+  border-radius: 0.55em;
+  background: #5b3a1a;
+  box-shadow: 0 2px 6px rgba(60, 35, 10, 0.3);
+  transition: transform 320ms cubic-bezier(0.34, 1.3, 0.5, 1);
+}
+.segmented.right .seg-thumb {
+  transform: translateX(calc(100% + 0.3em));
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg-thumb {
+    transition: none;
+  }
 }
 .level-tiles {
   display: grid;
