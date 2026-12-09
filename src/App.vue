@@ -8,6 +8,7 @@ import GameOverDialog from './components/GameOverDialog.vue'
 import LobbyView, { type ColorChoice } from './components/LobbyView.vue'
 import MoveList from './components/MoveList.vue'
 import MoveStrip from './components/MoveStrip.vue'
+import UpdateToast from './components/UpdateToast.vue'
 import { moveToUci, toFen, uciToMove } from './core/fen'
 import { capturedBy, createGame, currentPosition, gameResult, lastMove, playMove, type Game } from './core/game'
 import { movesToVietnamese } from './core/notation'
@@ -560,6 +561,8 @@ function onLoadFen(fen: string) {
       @play-level="onDialogPlayLevel"
       @close="onDialogClose"
     />
+
+    <UpdateToast />
 
     <ConfirmDialog
       :open="!!confirmState"
