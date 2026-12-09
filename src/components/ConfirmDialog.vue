@@ -48,6 +48,8 @@ function finish(kind: 'confirm' | 'cancel') {
           <span class="seal" aria-hidden="true">{{ seal }}</span>
           <h2 id="confirm-title">{{ title }}</h2>
           <p id="confirm-msg">{{ message }}</p>
+          <!-- Nội dung thêm (vd. hình minh hoạ) -->
+          <slot />
           <div class="actions">
             <button ref="cancelBtn" type="button" @click="finish('cancel')">{{ cancelText }}</button>
             <button type="button" class="primary" @click="finish('confirm')">{{ confirmText }}</button>

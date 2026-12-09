@@ -5,6 +5,8 @@ import { computed, ref, watch } from 'vue'
 import type { Color } from '../core/types'
 import { LEVELS } from '../engine/levels'
 import ConfirmDialog from './ConfirmDialog.vue'
+import IosInstallArt from './IosInstallArt.vue'
+import { installVisible, requestInstall, snoozeInstall } from '../pwa/install'
 
 export type ColorChoice = Color | 'random'
 
@@ -76,6 +78,17 @@ function leaveThen(action: () => void) {
   if (reduce) return action()
   leaving.value = true
   window.setTimeout(action, LEAVE_MS)
+}
+
+// ---- Nút "Thêm vào màn hình chính" (PWA) ----
+const iosGuideOpen = ref(false)
+async function onInstall() {
+  const r = await requestInstall()
+  if (r === 'ios-guide') iosGuideOpen.value = true
+}
+function installLater() {
+  iosGuideOpen.value = false
+  snoozeInstall()
 }
 
 /** Còn ván dở thì hỏi ngay tại sảnh; Huỷ là ở lại sảnh, không có gì thay đổi. */
@@ -361,6 +374,18 @@ function continueGame() {
             Chơi ngay
           </button>
         </div>
+
+        <!-- Cài như app: Chrome/Edge/Android mở hộp cài của trình duyệt, iOS mở hướng dẫn -->
+        <div v-if="installVisible" class="install-row">
+          <button type="button" class="install-btn" @click="onInstall">
+            <svg class="install-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+              <path d="M12 7.5v7M9 11.5l3 3 3-3M10.5 18.5h3" />
+            </svg>
+            Thêm vào màn hình chính
+          </button>
+          <button type="button" class="install-later" @click="installLater">Để sau</button>
+        </div>
       </section>
           <span class="scroll-tail" aria-hidden="true">
             <span class="scroll-rod small"></span>
@@ -396,6 +421,18 @@ function continueGame() {
       @confirm="startNow"
       @cancel="confirmOpen = false"
     />
+    <ConfirmDialog
+      :open="iosGuideOpen"
+      title="Thêm vào màn hình chính"
+      message="Bấm nút Chia sẻ (biểu tượng ô vuông có mũi tên) → chọn “Thêm vào MH chính”. Trên iPad, nút Chia sẻ nằm ở thanh trên cùng."
+      confirm-text="Đã hiểu"
+      cancel-text="Để sau"
+      seal="裝"
+      @confirm="iosGuideOpen = false"
+      @cancel="installLater"
+    >
+      <IosInstallArt />
+    </ConfirmDialog>
   </section>
 </template>
 
@@ -1543,6 +1580,75 @@ button {
   }
   .continue-detail {
     display: none;
+  }
+}
+
+/* Nút cài như app: nhỏ, kiểu thẻ gỗ ngà viền vàng; "Để sau" là chữ mờ */
+.install-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4em 0.9em;
+  margin-top: -0.1em;
+  font-size: 0.88em;
+}
+.install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 2.5em;
+  padding: 0.25em 0.9em 0.25em 0.65em;
+  border: 1px solid #c9a46a;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fbf3df, #f1e2c2);
+  color: #5b3a1a;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 0 rgba(120, 80, 30, 0.25);
+}
+.install-btn:hover {
+  border-color: #a8812f;
+}
+.install-icon {
+  width: 1.3em;
+  height: 1.3em;
+  fill: none;
+  stroke: #8e1b12;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.install-later {
+  min-height: 2.5em;
+  padding: 0 0.3em;
+  border: none;
+  background: none;
+  color: #6b4a26;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  opacity: 0.8;
+}
+
+/* Desktop vừa 1 màn hình: nút cài nằm góc trên phải thẻ thiết lập (cạnh chữ "Chế độ"), không làm thẻ cao thêm */
+@media (min-width: 900px) and (min-height: 600px) {
+  .panel.setup {
+    position: relative;
+  }
+  .install-row {
+    position: absolute;
+    top: calc(0.55em + var(--rod-h) * 0.5);
+    right: 1.35em;
+    margin: 0;
+    font-size: 0.8em;
+    gap: 0.6em;
+  }
+  .install-btn {
+    min-height: 2.2em;
+  }
+  .install-later {
+    min-height: 2.2em;
   }
 }
 
