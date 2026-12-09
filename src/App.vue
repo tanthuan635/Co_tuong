@@ -125,8 +125,15 @@ type DialogState = {
 }
 const dialogPreview = ref<DialogState | null>(null)
 
-function previewDialog(kind: 'unlock' | 'champion') {
+function previewDialog(kind: 'unlock' | 'champion' | 'lose' | 'draw') {
   const next = Math.min(MAX_LEVEL, Math.max(2, maxUnlocked.value + 1))
+  if (kind === 'lose' || kind === 'draw') {
+    dialogPreview.value =
+      kind === 'lose'
+        ? { title: 'Máy thắng!', detail: 'Đỏ bị chiếu bí.', tone: 'lose', unlocked: null, champion: false }
+        : { title: 'Hoà!', detail: 'Thế cờ lặp lại 3 lần.', tone: 'neutral', unlocked: null, champion: false }
+    return
+  }
   dialogPreview.value = {
     title: 'Bạn thắng!',
     detail: 'Đen bị chiếu bí.',
@@ -543,6 +550,8 @@ function onLoadFen(fen: string) {
       <button type="button" @click="setUnlocked(1)">Reset tiến độ</button>
       <button type="button" @click="previewDialog('unlock')">Xem thử: mở khoá</button>
       <button type="button" @click="previewDialog('champion')">Xem thử: vô địch</button>
+      <button type="button" @click="previewDialog('lose')">Xem thử: thua</button>
+      <button type="button" @click="previewDialog('draw')">Xem thử: hoà</button>
     </div>
 
     <GameOverDialog
