@@ -66,13 +66,28 @@ const DECOR: { glyph: string; color: Color; x: number; y: number; size: number; 
   { glyph: '象', color: 'black', x: 94, y: 6, size: 44, delay: 4 },
 ]
 
+/** Hoạt cảnh rời sảnh: cuộn giấy cuốn lên, cửa khép lại, cả sảnh mờ dần (khoảng 0,95 giây). */
+const LEAVE_MS = 950
+const leaving = ref(false)
+function leaveThen(action: () => void) {
+  if (leaving.value) return
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (reduce) return action()
+  leaving.value = true
+  window.setTimeout(action, LEAVE_MS)
+}
+
 function start() {
-  emit('start', { opponent: mode.value === 'pvp' ? 0 : level.value, color: color.value })
+  const opts = { opponent: mode.value === 'pvp' ? 0 : level.value, color: color.value }
+  leaveThen(() => emit('start', opts))
+}
+function continueGame() {
+  leaveThen(() => emit('continue'))
 }
 </script>
 
 <template>
-  <section class="lobby" aria-labelledby="lobby-title">
+  <section class="lobby" :class="{ leaving }" :aria-busy="leaving" aria-labelledby="lobby-title">
     <div class="decor" aria-hidden="true">
       <span
         v-for="(d, i) in DECOR"
@@ -325,7 +340,7 @@ function start() {
             type="button"
             class="continue"
             :title="`${savedGame.title} · ${savedGame.detail}`"
-            @click="emit('continue')"
+            @click="continueGame"
           >
             <span class="continue-icon" aria-hidden="true">↻</span>
             <span class="continue-text">
@@ -1610,6 +1625,88 @@ button {
   }
   to {
     top: calc(100% - var(--rod-h) * 0.35);
+  }
+}
+
+/* ---- Hoạt cảnh rời sảnh khi bấm "Chơi ngay"/"Tiếp tục":
+        giấy cuốn ngược lên trục, trục rút đi, 2 cánh cửa khép, hoành phi kéo lên, cả sảnh mờ dần ---- */
+.lobby.leaving {
+  pointer-events: none;
+  animation: lobby-fade 380ms ease-in 570ms forwards;
+}
+@keyframes lobby-fade {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+.leaving .panel {
+  animation: roll-up 460ms cubic-bezier(0.55, 0, 0.7, 0.4) forwards;
+}
+@keyframes roll-up {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+.leaving .scroll-tail {
+  animation:
+    tail-rise 460ms cubic-bezier(0.55, 0, 0.7, 0.4) forwards,
+    fade-away 180ms ease-in 420ms forwards;
+}
+@keyframes tail-rise {
+  from {
+    top: calc(100% - var(--rod-h) * 0.35);
+  }
+  to {
+    top: 0%;
+  }
+}
+@keyframes fade-away {
+  to {
+    opacity: 0;
+  }
+}
+.leaving .scroll > .scroll-rod {
+  animation: rod-out 260ms ease-in 400ms forwards;
+}
+@keyframes rod-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scaleX(0.6);
+  }
+}
+.leaving .gleaf.left {
+  animation: door-close-left 520ms ease-in-out 280ms forwards;
+}
+.leaving .gleaf.right {
+  animation: door-close-right 520ms ease-in-out 280ms forwards;
+}
+@keyframes door-close-left {
+  from {
+    transform: rotateY(32deg);
+  }
+  to {
+    transform: rotateY(0deg);
+  }
+}
+@keyframes door-close-right {
+  from {
+    transform: rotateY(-32deg);
+  }
+  to {
+    transform: rotateY(0deg);
+  }
+}
+.leaving .plaque-wrap {
+  animation: plaque-up 380ms ease-in 420ms forwards;
+}
+@keyframes plaque-up {
+  to {
+    opacity: 0;
+    transform: translateY(-18px);
   }
 }
 

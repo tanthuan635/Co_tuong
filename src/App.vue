@@ -604,6 +604,23 @@ body {
     min-height: 100dvh;
   }
 }
+/* Vào ván sau khi sảnh mờ đi: bàn cờ hiện dần lên */
+.game-header,
+.layout {
+  animation: game-in 360ms ease-out both;
+}
+@keyframes game-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-header,
+  .layout {
+    animation: none;
+  }
+}
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 460px) 230px;
