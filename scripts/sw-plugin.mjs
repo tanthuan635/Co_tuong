@@ -32,11 +32,12 @@ export function serviceWorker() {
     },
     closeBundle() {
       const files = listFiles(outDir).filter((f) => f !== 'sw.js' && !f.endsWith('.map'))
-      const hash = createHash('sha256')
+      const template = readFileSync(resolve(root, 'scripts/sw-template.js'), 'utf8')
+      // Phiên bản đổi khi bất kỳ file nào của bản build hoặc chính template service worker đổi
+      const hash = createHash('sha256').update(template)
       for (const f of files) hash.update(f).update(readFileSync(join(outDir, f)))
       const version = hash.digest('hex').slice(0, 12)
       const urls = files.map((f) => (f === 'index.html' ? '/' : '/' + f))
-      const template = readFileSync(resolve(root, 'scripts/sw-template.js'), 'utf8')
       // Thay đúng 2 dòng khai báo (tên chỗ trống cũng xuất hiện trong comment của template)
       const VERSION_LINE = "const VERSION = '__VERSION__'"
       const PRECACHE_LINE = 'const PRECACHE = __PRECACHE__'

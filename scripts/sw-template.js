@@ -55,16 +55,18 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       const cache = await caches.open(CACHE)
       // Trang: luôn dùng index.html đã cache (app một trang). Engine: bỏ qua ?w=n của các luồng con.
+      // ignoreVary: server có thể trả "Vary: Origin"; thẻ <script crossorigin>/<link crossorigin> gửi kèm
+      // header Origin còn lúc precache thì không, nếu xét Vary sẽ không khớp và rơi ra mạng (offline thì hỏng).
       const cached =
         req.mode === 'navigate'
-          ? await cache.match('/')
-          : await cache.match(req, { ignoreSearch: url.pathname.startsWith('/engine/') })
+          ? await cache.match('/', { ignoreVary: true })
+          : await cache.match(req, { ignoreSearch: url.pathname.startsWith('/engine/'), ignoreVary: true })
       if (cached) return withIsolation(cached, url)
       try {
         return withIsolation(await fetch(req), url)
       } catch (err) {
         if (req.mode === 'navigate') {
-          const shell = await cache.match('/')
+          const shell = await cache.match('/', { ignoreVary: true })
           if (shell) return withIsolation(shell, url)
         }
         throw err
