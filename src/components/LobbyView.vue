@@ -228,41 +228,59 @@ function start() {
           </button>
         </div>
 
-        <template v-if="mode === 'ai'">
-          <h2 id="level-label">Cấp độ</h2>
-          <div class="level-tiles" role="radiogroup" aria-labelledby="level-label">
-            <button
-              v-for="l in levels"
-              :key="l.level"
-              type="button"
-              role="radio"
-              class="tile"
-              :aria-checked="level === l.level"
-              :aria-disabled="isLocked(l.level)"
-              :disabled="isLocked(l.level)"
-              :aria-describedby="level === l.level ? 'level-desc' : undefined"
-              :aria-label="isLocked(l.level) ? `Cấp ${l.level} ${l.label}, đang khoá. Thắng cấp ${l.level - 1} để mở` : undefined"
-              :class="{ active: level === l.level, locked: isLocked(l.level) }"
-              @click="level = l.level"
-            >
-              <span v-if="isLocked(l.level)" class="tile-lock" aria-hidden="true">
-                <svg viewBox="0 0 24 24">
-                  <path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z" />
-                </svg>
-              </span>
-              <span class="tile-num">{{ l.level }}</span>
-              <span class="tile-name">{{ l.label }}</span>
-              <span v-if="isLocked(l.level)" class="tile-unlock-hint">Thắng cấp {{ l.level - 1 }} để mở</span>
-              <span v-else class="tile-stars" aria-hidden="true">
-                <i v-for="n in 5" :key="n" :class="{ on: n <= l.level }"></i>
-              </span>
-            </button>
-          </div>
-          <p id="level-desc" class="level-desc-box" aria-live="polite">
-            <b>Cấp {{ currentLevel.level }} · {{ currentLevel.label }}:</b> {{ currentLevel.description }}
-          </p>
-        </template>
-        <p v-else class="pvp-note">Hai người chơi chung một máy, lần lượt đi quân. Bàn cờ quay theo màu bạn chọn.</p>
+        <!-- Khối cấp độ luôn có mặt để thẻ không co giãn khi đổi chế độ; chế độ 2 người thì khoá hết -->
+        <h2 id="level-label">Cấp độ</h2>
+        <div
+          class="level-tiles"
+          :class="{ 'pvp-off': mode === 'pvp' }"
+          role="radiogroup"
+          aria-labelledby="level-label"
+          :aria-disabled="mode === 'pvp'"
+        >
+          <button
+            v-for="(l, i) in levels"
+            :key="l.level"
+            type="button"
+            role="radio"
+            class="tile"
+            :style="{ '--i': i }"
+            :aria-checked="mode === 'ai' && level === l.level"
+            :aria-disabled="isLocked(l.level) || mode === 'pvp'"
+            :disabled="isLocked(l.level) || mode === 'pvp'"
+            :aria-describedby="level === l.level ? 'level-desc' : undefined"
+            :aria-label="
+              mode === 'pvp'
+                ? `Cấp ${l.level} ${l.label}, không dùng ở chế độ 2 người`
+                : isLocked(l.level)
+                  ? `Cấp ${l.level} ${l.label}, đang khoá. Thắng cấp ${l.level - 1} để mở`
+                  : undefined
+            "
+            :class="{ active: mode === 'ai' && level === l.level, locked: isLocked(l.level) }"
+            @click="level = l.level"
+          >
+            <span v-if="isLocked(l.level) || mode === 'pvp'" class="tile-lock" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z" />
+              </svg>
+            </span>
+            <span class="tile-num">{{ l.level }}</span>
+            <span class="tile-name">{{ l.label }}</span>
+            <span v-if="isLocked(l.level)" class="tile-unlock-hint">Thắng cấp {{ l.level - 1 }} để mở</span>
+            <span v-else class="tile-stars" aria-hidden="true">
+              <i v-for="n in 5" :key="n" :class="{ on: n <= l.level }"></i>
+            </span>
+          </button>
+        </div>
+        <div class="level-desc-wrap">
+          <Transition name="desc" mode="out-in">
+            <p v-if="mode === 'ai'" id="level-desc" key="ai" class="level-desc-box" aria-live="polite">
+              <b>Cấp {{ currentLevel.level }} · {{ currentLevel.label }}:</b> {{ currentLevel.description }}
+            </p>
+            <p v-else key="pvp" class="level-desc-box pvp" aria-live="polite">
+              <b>Hai người chơi:</b> không cần chọn cấp độ, hai bạn lần lượt đi quân.
+            </p>
+          </Transition>
+        </div>
 
         <h2>{{ mode === 'ai' ? 'Bạn cầm quân' : 'Bên ngồi phía dưới' }}</h2>
         <div class="colors" role="radiogroup" aria-label="Màu quân">
@@ -945,6 +963,55 @@ button {
   color: #8a6a43;
   padding: 0 0.15em;
 }
+/* Chế độ 2 người: các ô cấp độ "đóng lại" lần lượt từng ô */
+.level-tiles .tile {
+  transition:
+    border-color 120ms,
+    transform 260ms ease calc(var(--i) * 45ms),
+    opacity 260ms ease calc(var(--i) * 45ms),
+    filter 260ms ease calc(var(--i) * 45ms),
+    background-color 120ms;
+}
+.level-tiles.pvp-off .tile {
+  opacity: 0.5;
+  filter: grayscale(0.85);
+  transform: scale(0.94) translateY(2px);
+  cursor: not-allowed;
+}
+.level-tiles.pvp-off .tile::after {
+  opacity: 0;
+}
+.tile-lock {
+  animation: lock-in 220ms ease-out;
+}
+@keyframes lock-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.6);
+  }
+}
+.level-desc-wrap {
+  /* giữ chỗ cố định cho ô mô tả, chữ đổi qua lại không làm thẻ nhảy */
+  display: grid;
+}
+.desc-enter-active,
+.desc-leave-active {
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+.desc-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.desc-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.level-desc-box.pvp {
+  border-style: dashed;
+  background: #f6ecd6;
+}
 .level-desc-box {
   margin: 0.15em 0 0;
   padding: 0.55em 0.85em;
@@ -952,11 +1019,6 @@ button {
   background: #fbefd5;
   border: 1.5px solid #5b3a1a;
   border-radius: 0.7em;
-}
-.pvp-note {
-  margin: 0;
-  font-size: 0.92em;
-  opacity: 0.8;
 }
 .colors {
   display: grid;
@@ -1275,11 +1337,96 @@ button {
   }
 }
 
+/* ---- Hoạt cảnh khi vào sảnh: mái hạ xuống, hoành phi buông xuống đung đưa,
+        2 cánh cửa mở ra, 2 thẻ hiện dần ---- */
+.roof {
+  animation: roof-in 520ms ease-out both;
+}
+@keyframes roof-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+.plaque-wrap {
+  transform-origin: 50% 0;
+  animation: plaque-swing 1100ms cubic-bezier(0.25, 0.8, 0.3, 1) 120ms both;
+}
+@keyframes plaque-swing {
+  0% {
+    opacity: 0;
+    transform: translateY(-24px) rotate(-4deg);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(0) rotate(2.5deg);
+  }
+  60% {
+    transform: rotate(-1.4deg);
+  }
+  80% {
+    transform: rotate(0.6deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+.gleaf.left {
+  animation: door-open-left 1100ms cubic-bezier(0.3, 0.7, 0.2, 1) 250ms both;
+}
+.gleaf.right {
+  animation: door-open-right 1100ms cubic-bezier(0.3, 0.7, 0.2, 1) 250ms both;
+}
+@keyframes door-open-left {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(32deg);
+  }
+}
+@keyframes door-open-right {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-32deg);
+  }
+}
+.panel {
+  animation: panel-in 520ms ease-out both;
+}
+.panel.rules {
+  animation-delay: 380ms;
+}
+.panel.setup {
+  animation-delay: 480ms;
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .decor-piece,
   .hero-piece,
-  .start::after {
+  .start::after,
+  .roof,
+  .plaque-wrap,
+  .gleaf.left,
+  .gleaf.right,
+  .panel,
+  .tile-lock {
     animation: none;
+  }
+  .level-tiles .tile {
+    transition: none;
   }
 }
 </style>

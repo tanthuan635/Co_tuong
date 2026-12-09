@@ -131,7 +131,8 @@ test('người mới vào: chỉ cấp 1 mở, cấp 2–5 bị khoá', async ({
   await expect(page.locator('.level-desc-box')).toContainText('Cấp 1')
   // Chế độ hai người luôn mở
   await page.getByRole('radio', { name: 'Hai người chơi' }).click()
-  await expect(page.locator('.pvp-note')).toBeVisible()
+  await expect(page.locator('.level-desc-box.pvp')).toBeVisible()
+  for (let i = 0; i < 5; i++) await expect(tiles.nth(i)).toBeDisabled()
 
   console.log(`[${testInfo.project.name}] cấp bị khoá: 2–5 · lỗi console: ${errors.length ? errors.join(' | ') : 'không có'}`)
   expect(errors).toEqual([])
