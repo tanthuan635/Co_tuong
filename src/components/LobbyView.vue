@@ -6,6 +6,8 @@ import type { Color } from '../core/types'
 import { LEVELS } from '../engine/levels'
 import ConfirmDialog from './ConfirmDialog.vue'
 import IosInstallArt from './IosInstallArt.vue'
+import TransferDialog from './TransferDialog.vue'
+import type { ProgressData } from '../progressCode'
 import { installVisible, requestInstall, snoozeInstall } from '../pwa/install'
 
 export type ColorChoice = Color | 'random'
@@ -18,7 +20,11 @@ const props = defineProps<{
   /** Cấp cao nhất đã mở khoá (cấp lớn hơn bị khoá). */
   maxUnlocked: number
 }>()
-const emit = defineEmits<{ start: [opts: { opponent: number; color: ColorChoice }]; continue: [] }>()
+const emit = defineEmits<{
+  start: [opts: { opponent: number; color: ColorChoice }]
+  continue: []
+  importProgress: [data: ProgressData]
+}>()
 
 const mode = ref<'ai' | 'pvp'>(props.opponent === 0 ? 'pvp' : 'ai')
 const level = ref(props.opponent === 0 ? 1 : Math.min(props.opponent, props.maxUnlocked))
@@ -31,6 +37,24 @@ watch(
 )
 const isLocked = (lv: number) => lv > props.maxUnlocked
 const color = ref<ColorChoice>(props.playerColor)
+// Cài đặt đổi từ bên ngoài (vd. vừa nhập mã tiến độ): cập nhật lựa chọn trên sảnh
+watch(
+  () => props.opponent,
+  (o) => {
+    mode.value = o === 0 ? 'pvp' : 'ai'
+    if (o > 0) level.value = Math.min(o, props.maxUnlocked)
+  },
+)
+watch(
+  () => props.playerColor,
+  (c) => (color.value = c),
+)
+
+// ---- Chuyển tiến độ sang máy khác (mã CT-XXXX-XXXX) ----
+const transferOpen = ref(false)
+/** Mã xuất theo đúng lựa chọn đang có trên sảnh; màu "ngẫu nhiên" thì lấy màu đã lưu. */
+const exportOpponent = computed(() => (mode.value === 'pvp' ? 0 : level.value))
+const exportColor = computed(() => (color.value === 'random' ? props.playerColor : color.value))
 
 const DESCRIPTIONS: Record<number, string> = {
   1: 'Mới tập chơi, hay đi hớ quân',
@@ -236,6 +260,11 @@ function continueGame() {
         <div class="scroll-body">
       <section class="panel rules" aria-labelledby="rules-title">
         <h2 id="rules-title">Luật cơ bản</h2>
+        <!-- Desktop: nút chuyển tiến độ ở góc thẻ luật (điện thoại thì nằm dưới nút Chơi ngay) -->
+        <button type="button" class="tool-chip transfer-corner" @click="transferOpen = true">
+          <svg class="install-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" /></svg>
+          Chuyển tiến độ
+        </button>
         <ul class="rule-list">
           <li v-for="r in RULES" :key="r.name">
             <span class="rule-glyph" aria-hidden="true">{{ r.glyph }}</span>
@@ -376,8 +405,9 @@ function continueGame() {
         </div>
 
         <!-- Cài như app: Chrome/Edge/Android mở hộp cài của trình duyệt, iOS mở hướng dẫn -->
-        <div v-if="installVisible" class="install-row">
-          <button type="button" class="install-btn" @click="onInstall">
+        <div class="tools-row">
+          <template v-if="installVisible">
+          <button type="button" class="tool-chip" @click="onInstall">
             <svg class="install-icon" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
               <path d="M12 7.5v7M9 11.5l3 3 3-3M10.5 18.5h3" />
@@ -385,6 +415,11 @@ function continueGame() {
             Thêm vào màn hình chính
           </button>
           <button type="button" class="install-later" @click="installLater">Để sau</button>
+          </template>
+          <button type="button" class="tool-chip transfer-inline" @click="transferOpen = true">
+            <svg class="install-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" /></svg>
+            Chuyển tiến độ
+          </button>
         </div>
       </section>
           <span class="scroll-tail" aria-hidden="true">
@@ -420,6 +455,14 @@ function continueGame() {
       seal="新"
       @confirm="startNow"
       @cancel="confirmOpen = false"
+    />
+    <TransferDialog
+      :open="transferOpen"
+      :max-unlocked="maxUnlocked"
+      :opponent="exportOpponent"
+      :player-color="exportColor"
+      @apply="emit('importProgress', $event)"
+      @close="transferOpen = false"
     />
     <ConfirmDialog
       :open="iosGuideOpen"
@@ -1584,7 +1627,10 @@ button {
 }
 
 /* Nút cài như app: nhỏ, kiểu thẻ gỗ ngà viền vàng; "Để sau" là chữ mờ */
-.install-row {
+.tool-chip.transfer-corner {
+  display: none;
+}
+.tools-row {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1593,7 +1639,7 @@ button {
   margin-top: -0.1em;
   font-size: 0.88em;
 }
-.install-btn {
+.tool-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
@@ -1608,7 +1654,7 @@ button {
     inset 0 1px 0 #fff,
     0 1px 0 rgba(120, 80, 30, 0.25);
 }
-.install-btn:hover {
+.tool-chip:hover {
   border-color: #a8812f;
 }
 .install-icon {
@@ -1636,7 +1682,7 @@ button {
   .panel.setup {
     position: relative;
   }
-  .install-row {
+  .tools-row {
     position: absolute;
     top: calc(0.55em + var(--rod-h) * 0.5);
     right: 1.35em;
@@ -1644,8 +1690,21 @@ button {
     font-size: 0.8em;
     gap: 0.6em;
   }
-  .install-btn {
+  .tool-chip {
     min-height: 2.2em;
+  }
+  .panel.rules {
+    position: relative;
+  }
+  .tool-chip.transfer-inline {
+    display: none;
+  }
+  .tool-chip.transfer-corner {
+    display: inline-flex;
+    position: absolute;
+    top: calc(0.55em + var(--rod-h) * 0.5);
+    right: 1.35em;
+    font-size: 0.8em;
   }
   .install-later {
     min-height: 2.2em;

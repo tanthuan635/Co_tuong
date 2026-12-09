@@ -18,6 +18,7 @@ import { LEVELS, getLevel } from './engine/levels'
 import { MinimaxEngine } from './engine/minimax/MinimaxEngine'
 import { NO_MOVE, type Engine, type SearchInfo } from './engine/types'
 import { MAX_LEVEL, clampLevel, isQualifyingWin, loadProgress, outcomeOfWin, saveProgress } from './progress'
+import { applyImport, type ProgressData } from './progressCode'
 import { clearSavedGame, loadSavedGame, loadSettings, saveGame, saveSettings } from './settings'
 
 // Ván dở lần trước (nếu có) được khôi phục để "Tiếp tục" từ sảnh
@@ -101,6 +102,14 @@ watch(isOver, (over) => {
   }
   dialogOpen.value = over
 })
+
+/** Nhập mã tiến độ từ máy khác (sảnh đã hỏi xác nhận nếu cấp thấp hơn). */
+function onImportProgress(data: ProgressData) {
+  const next = applyImport(data)
+  setUnlocked(next.maxUnlocked)
+  opponent.value = next.opponent
+  playerColor.value = next.playerColor
+}
 
 function setUnlocked(level: number) {
   maxUnlocked.value = level
@@ -454,6 +463,7 @@ function onLoadFen(fen: string) {
       :saved-game="savedGameInfo"
       :max-unlocked="maxUnlocked"
       @start="startFromLobby"
+      @import-progress="onImportProgress"
       @continue="screen = 'game'"
     />
 
