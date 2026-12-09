@@ -8,7 +8,7 @@ import GameOverDialog from './components/GameOverDialog.vue'
 import LobbyView, { type ColorChoice } from './components/LobbyView.vue'
 import MoveList from './components/MoveList.vue'
 import { moveToUci, toFen, uciToMove } from './core/fen'
-import { capturedBy, createGame, currentPosition, gameResult, lastMove, playMove, undo, type Game } from './core/game'
+import { capturedBy, createGame, currentPosition, gameResult, lastMove, playMove, type Game } from './core/game'
 import { movesToVietnamese } from './core/notation'
 import { findKing, isInCheck, legalMovesFrom } from './core/rules'
 import { opposite, type Color, type Square } from './core/types'
@@ -286,7 +286,7 @@ async function askEngine() {
   }
 }
 
-/** Huỷ lượt nghĩ đang chạy (khi đi lại, ván mới, đổi cấp/màu). */
+/** Huỷ lượt nghĩ đang chạy (ván mới, đổi cấp/màu). */
 function cancelThinking() {
   requestToken++
   thinking.value = false
@@ -311,21 +311,6 @@ function onSquareClick(sq: Square) {
   const piece = position.value.board[sq.row]?.[sq.col]
   const reselect = selected.value?.row === sq.row && selected.value?.col === sq.col
   selected.value = piece && piece.color === position.value.turn && !reselect ? sq : null
-}
-
-/** Khi đánh với máy: đi lại tới lượt mình gần nhất (thường là 2 nửa nước). */
-const undoPlies = computed(() => (vsAI.value && position.value.turn === playerColor.value ? 2 : 1))
-const canUndo = computed(() => {
-  if (thinking.value) return false
-  const n = game.value.moves.length
-  // Cầm Đen mà máy mới đi nước đầu tiên thì chưa có gì để đi lại
-  return vsAI.value ? n >= undoPlies.value : n > 0
-})
-
-function onUndo() {
-  if (!canUndo.value) return
-  game.value = undo(game.value, undoPlies.value)
-  selected.value = null
 }
 
 function onNewGame() {
@@ -405,17 +390,14 @@ const barName = (c: Color) => {
   return `Máy cấp ${opponent.value} · ${levelLabel.value}`
 }
 
-// ---- Phím tắt: Ctrl/Cmd+Z đi lại, Esc bỏ chọn quân ----
+// ---- Phím tắt: Esc bỏ chọn quân ----
 
 function onKeydown(e: KeyboardEvent) {
   if (screen.value !== 'game') return
   const target = e.target as HTMLElement | null
   if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
   if (confirmState.value || dialogOpen.value) return
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-    e.preventDefault()
-    onUndo()
-  } else if (e.key === 'Escape') {
+  if (e.key === 'Escape') {
     selected.value = null
   }
 }
@@ -518,7 +500,6 @@ function onLoadFen(fen: string) {
         />
 
         <div class="controls">
-          <button type="button" :disabled="!canUndo" title="Ctrl+Z" @click="onUndo">↶ Đi lại</button>
           <button type="button" @click="requestNewGame">Ván mới</button>
         </div>
 
