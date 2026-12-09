@@ -464,9 +464,9 @@ function onLoadFen(fen: string) {
     <!-- Màn rộng: bàn cờ bên trái, cột bên phải gồm người chơi trên, trạng thái, lịch sử, người chơi dưới, nút.
          Màn hẹp: xếp dọc, lịch sử xuống cuối. -->
     <div v-if="screen === 'game'" class="layout">
-      <div class="status" :class="{ over: isOver, thinking }" role="status">
-        <span>{{ statusText }}</span>
-        <span v-if="!isOver && inCheck" class="check-badge">Chiếu!</span>
+      <!-- Trạng thái chỉ dành cho trình đọc màn hình; trên giao diện đã có thanh người chơi, dấu Chiếu và hộp kết thúc -->
+      <div class="status sr-only" role="status">
+        {{ statusText }}<template v-if="!isOver && inCheck">. Chiếu!</template>
       </div>
 
       <PlayerBar
@@ -506,6 +506,7 @@ function onLoadFen(fen: string) {
       </div>
 
       <div class="notes">
+        <p v-if="engineLoading" class="loading" aria-hidden="true">Đang tải engine... {{ loadingSeconds }}s</p>
         <p v-if="engineError" class="error">
           {{ engineError }}
           <button v-if="fairyFailed" type="button" class="link-button" @click="opponent = 4">Chuyển sang cấp 4</button>
@@ -600,9 +601,10 @@ body {
 /* ---- Màn chơi: cùng nền và chất liệu với sảnh (gỗ sơn mài đỏ, viền vàng, giấy dó) ---- */
 .app.game-mode {
   /* Bàn cờ co theo chiều cao màn hình để cả màn chơi vừa một trang trên desktop */
-  --board-w: max(340px, min(600px, calc((100vh - 118px) * 0.838), calc(100vw - 330px)));
+  --board-w: max(340px, min(600px, calc((100vh - 156px) * 0.838), calc(100vw - 370px)));
+  --table-pad: 18px;
   --side-w: 270px;
-  --layout-w: calc(var(--board-w) + var(--side-w) + 18px);
+  --layout-w: calc(var(--board-w) + var(--side-w) + 18px + var(--table-pad) * 2);
   --gold: #e3bf62;
   --gold-dark: #a8812f;
   --lacquer: #7d1712;
@@ -712,10 +714,9 @@ h1 {
 .layout {
   display: grid;
   grid-template-columns: var(--board-w) var(--side-w);
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
   grid-template-areas:
     'board top'
-    'board status'
     'board history'
     'board bottom'
     'board controls'
@@ -724,9 +725,35 @@ h1 {
   row-gap: 8px;
   width: 100%;
   max-width: var(--layout-w);
+  box-sizing: border-box;
+  /* Mặt bàn gỗ óc chó lớn phía sau bàn cờ và cột bên: vân gỗ dọc, mép vát, viền chỉ vàng */
+  padding: var(--table-pad);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 210, 150, 0.14), transparent 55%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.07) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(87deg, rgba(255, 220, 170, 0.05) 0 1px, transparent 1px 17px),
+    repeating-linear-gradient(93deg, rgba(0, 0, 0, 0.06) 0 3px, transparent 3px 29px),
+    linear-gradient(160deg, #7a4a24, #5a3216 55%, #3f2110);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 220, 170, 0.25),
+    inset 0 0 0 6px #4a2a12,
+    inset 0 0 0 7px rgba(227, 191, 98, 0.55),
+    inset 0 0 24px rgba(0, 0, 0, 0.35),
+    0 0 0 4px #2e180a,
+    0 0 0 5px rgba(227, 191, 98, 0.35),
+    0 20px 40px rgba(40, 20, 5, 0.4);
 }
-.status {
-  grid-area: status;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 .bar-top {
   grid-area: top;
@@ -770,43 +797,6 @@ h1 {
     0 0 0 3px #6b3f17,
     0 0 0 4px var(--gold-dark),
     0 14px 28px rgba(60, 20, 10, 0.35);
-}
-
-/* Dải trạng thái: giấy dó, chữ đậm */
-.status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-height: 34px;
-  padding: 4px 12px;
-  box-sizing: border-box;
-  border-radius: 8px;
-  background: linear-gradient(180deg, #fbf3df, #f1e2c2);
-  border: 1px solid #d9c29a;
-  font-size: 1rem;
-  font-weight: 700;
-  color: #4a2a10;
-  text-align: center;
-}
-.status.over {
-  color: #8a1c1c;
-}
-.status.thinking {
-  color: #1d4f91;
-}
-.check-badge {
-  background: #c62828;
-  color: #fff;
-  padding: 1px 10px;
-  border-radius: 999px;
-  animation: pulse 0.6s ease-in-out 2;
-}
-@keyframes pulse {
-  50% {
-    transform: scale(1.15);
-  }
 }
 
 /* Nút "Ván mới": sơn đỏ viền vàng */
@@ -855,11 +845,25 @@ h1 {
 .info {
   margin: 0;
   font-size: 0.85rem;
-  opacity: 0.75;
+  color: #f3e3c0;
+  opacity: 0.85;
+  text-align: center;
+}
+.loading {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f6e7c6;
+  color: #5b3a1a;
+  font-size: 0.9rem;
+  font-weight: 600;
   text-align: center;
 }
 .error {
   margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #fdecea;
   color: #b71c1c;
 }
 
@@ -871,11 +875,15 @@ h1 {
   }
   .app.game-mode {
     --layout-w: 460px;
+    --table-pad: 8px;
+  }
+  .layout {
+    border-radius: 12px;
   }
   .layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-    grid-template-areas: 'status' 'top' 'board' 'bottom' 'controls' 'notes' 'history';
+    grid-template-areas: 'top' 'board' 'bottom' 'controls' 'notes' 'history';
     row-gap: 6px;
   }
   .board-frame {
@@ -901,10 +909,6 @@ h1 {
   }
   .game-header .back {
     padding: 3px 9px;
-  }
-  .status {
-    min-height: 30px;
-    font-size: 0.95rem;
   }
 }
 .link-button {
