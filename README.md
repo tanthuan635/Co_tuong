@@ -20,6 +20,7 @@ Web game cờ tướng chơi với máy, chạy hoàn toàn trên trình duyệt
 - Giao diện co giãn tới điện thoại 360 px; nhớ cấp độ và màu quân đã chọn.
 - **Mở khoá cấp độ:** người mới chỉ chơi được cấp 1; thắng máy ở cấp cao nhất đã mở thì mở cấp kế tiếp (thắng cấp 5 khi đã mở hết thì có lời chúc mừng riêng). Chỉ tính ván đánh với máy bắt đầu từ thế cờ ban đầu. Tiến độ lưu trong trình duyệt (localStorage), không cần tài khoản.
 - Sảnh game: chọn chế độ, cấp độ, màu quân; ván dở được tự lưu để chơi tiếp.
+- **Cài như app (PWA), chơi được khi không có mạng**, kể cả cấp 5. Xem mục [PWA và chơi offline](#pwa-và-chơi-offline).
 
 ## Cấp độ
 
@@ -41,7 +42,7 @@ src/
     types.ts       Board, Piece, Move, Position + hệ toạ độ
     fen.ts         FEN (chuẩn Fairy-Stockfish) và nước đi UCI
     rules.ts       sinh nước đi, chiếu, chiếu bí, perft
-    game.ts        lịch sử ván, undo, hoà lặp 3 lần, chiếu mãi
+    game.ts        lịch sử ván, hoà lặp 3 lần, chiếu mãi
     notation.ts    ký hiệu nước đi tiếng Việt
   engine/
     types.ts       interface Engine + giao thức với Worker
@@ -71,7 +72,7 @@ src/
 
 ## Kiểm thử và đo đạc
 
-`npm run test:run` chạy 152 test (luật, FEN, ký hiệu, engine).
+`npm run test:run` chạy 186 test (luật, FEN, ký hiệu, engine, mở khoá cấp độ, PWA).
 
 **Perft** từ thế ban đầu (số thế cờ ở độ sâu n):
 
@@ -110,7 +111,7 @@ npm run build        # build production vào dist/
 npm run preview      # chạy thử bản build (có header COOP/COEP)
 npm run match:levels # đấu cặp các cấp minimax (lâu, khoảng 25 phút)
 npm run match:fairy  # Fairy-Stockfish vs cấp 4 (rất lâu, khoảng 1 giờ)
-npm run test:webkit  # build + kiểm tra trên WebKit (engine của Safari), khổ desktop và iPhone 14
+npm run test:webkit  # build + kiểm tra trên WebKit (engine của Safari), khổ desktop và iPhone 14, có test offline
 ```
 
 Ở chế độ dev có thêm ô nhập/xuất FEN để load thế cờ bất kỳ.
@@ -118,6 +119,16 @@ npm run test:webkit  # build + kiểm tra trên WebKit (engine của Safari), kh
 ### Deploy lên Vercel
 
 Nối repo GitHub vào Vercel là đủ; cấu hình nằm sẵn trong `vercel.json`: build bằng `npm ci` + `npm run build`, xuất `dist/`, header COOP/COEP cho mọi trang và MIME `application/wasm` cho file engine. Engine được tự host trong `public/engine/` (không dùng CDN, vì COEP chặn tài nguyên khác nguồn).
+
+## PWA và chơi offline
+
+- **Cài đặt:** ở sảnh có nút "Thêm vào màn hình chính". Trên Chrome/Edge/Android nút mở hộp cài của trình duyệt (sự kiện `beforeinstallprompt`); trên iPhone/iPad (không có API cài) nút mở hộp hướng dẫn: Chia sẻ → "Thêm vào MH chính". Đang mở ở chế độ app hoặc trình duyệt không hỗ trợ cài thì nút ẩn. Bấm "Để sau" thì 7 ngày sau mới hiện lại.
+- **Manifest:** `public/manifest.webmanifest` (standalone, màn hình dọc). Icon vẽ bằng SVG trong `public/icons/` (quân 帥 trên nền sơn mài đỏ, viền vàng); các file PNG 192/512, maskable 512 và apple-touch-icon 180 xuất bằng `node scripts/make-icons.mjs` (dùng Playwright có sẵn).
+- **Service worker tự viết** (không dùng thư viện): `scripts/sw-template.js`. Lúc build, plugin `scripts/sw-plugin.mjs` sinh `dist/sw.js` kèm danh sách mọi file của bản build (kể cả engine Fairy-Stockfish, wasm khoảng 1,6 MB) và mã phiên bản băm theo nội dung. Lần tải đầu precache toàn bộ, từ đó app chạy từ cache.
+- **Offline vẫn cross-origin isolated:** mọi response service worker trả về đều được gắn lại header COOP/COEP, nên khi mất mạng `crossOriginIsolated` vẫn là `true` và cấp 5 (cần `SharedArrayBuffer`) vẫn chạy. Đã kiểm tra trên WebKit và Chromium, kể cả khi tắt hẳn server.
+- **Cập nhật:** có bản mới thì hiện thông báo nhỏ "Có phiên bản mới, bấm để tải lại"; không bao giờ tự tải lại giữa ván.
+- Service worker chỉ đăng ký ở bản build (`npm run build` rồi `npm run preview`), không chạy ở `npm run dev`.
+- `npm run test:webkit` có thêm bài kiểm tra offline (`e2e/offline.spec.ts`): manifest và icon hợp lệ, service worker cài xong, mất mạng thì trang vẫn mở, vẫn cross-origin isolated và chơi được cấp 1.
 
 ## Ghi công và giấy phép
 
