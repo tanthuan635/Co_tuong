@@ -883,8 +883,9 @@ h1 {
   color: #b71c1c;
 }
 
-/* Màn hẹp (điện thoại, tablet dọc): xếp dọc, lịch sử nước đi xuống cuối */
-@media (max-width: 720px) {
+/* Điện thoại và tablet dọc: xếp dọc, nút Ván mới trên đầu trang, dải nước đi viết tắt.
+   Điện thoại xoay ngang / tablet ngang vẫn dùng bố cục desktop. */
+@media (max-width: 720px), (orientation: portrait) and (max-width: 1100px) {
   .app {
     padding: 8px 6px;
     gap: 6px;
@@ -988,5 +989,31 @@ h1 {
 }
 .credits a {
   color: inherit;
+}
+/* Tablet dọc: cùng bố cục điện thoại nhưng bàn cờ to theo chiều cao màn hình */
+@media (min-width: 721px) and (max-width: 1100px) and (orientation: portrait) {
+  .app {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .app.game-mode {
+    --layout-w: min(100%, 720px, calc((100vh - 335px) * 0.838 + 40px));
+    --table-pad: 14px;
+  }
+  .layout {
+    row-gap: 10px;
+    border-radius: 16px;
+  }
+  .board-frame {
+    padding: 10px;
+  }
+  .mini-plaque h1 {
+    font-size: 1.75rem;
+  }
+  .new-game-mini {
+    font-size: 0.95rem;
+    padding: 4px 14px;
+    min-height: 38px;
+  }
 }
 </style>
