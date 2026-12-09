@@ -65,3 +65,30 @@ export function moveToVietnamese(pos: Position, move: Move): string {
 export function movesToVietnamese(positions: readonly Position[], moves: readonly Move[]): string[] {
   return moves.map((m, i) => moveToVietnamese(positions[i]!, m))
 }
+
+// ---- Ký hiệu viết tắt (dùng cho dải nước đi gọn trên điện thoại) ----
+// "Pháo 2 bình 5" -> "P2-5", "Mã 8 tiến 7" -> "M8.7", "Xe 1 thoái 2" -> "X1/2", "Xe trước tiến 2" -> "Xt.2".
+// Chữ quân: Tg Tướng, S Sĩ, T Tượng, M Mã, X Xe, P Pháo, B Tốt (binh). Dấu: "." tiến, "/" thoái, "-" bình.
+
+const SHORT_NAMES: Record<string, string> = {
+  Tướng: 'Tg',
+  Sĩ: 'S',
+  Tượng: 'T',
+  Mã: 'M',
+  Xe: 'X',
+  Pháo: 'P',
+  Tốt: 'B',
+}
+const SHORT_TAGS: Record<string, string> = { trước: 't', giữa: 'g', sau: 's' }
+const SHORT_ACTIONS: Record<string, string> = { tiến: '.', thoái: '/', bình: '-' }
+
+/** Rút gọn một ký hiệu do `moveToVietnamese` tạo ra. Chuỗi không đúng dạng thì trả lại nguyên văn. */
+export function abbreviateVietnamese(full: string): string {
+  const parts = full.split(' ')
+  if (parts.length !== 4) return full
+  const [name, tag, action, amount] = parts as [string, string, string, string]
+  const n = SHORT_NAMES[name]
+  const a = SHORT_ACTIONS[action]
+  if (!n || !a) return full
+  return `${n}${SHORT_TAGS[tag] ?? tag}${a}${amount}`
+}

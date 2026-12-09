@@ -7,6 +7,7 @@ import FenPanel from './components/FenPanel.vue'
 import GameOverDialog from './components/GameOverDialog.vue'
 import LobbyView, { type ColorChoice } from './components/LobbyView.vue'
 import MoveList from './components/MoveList.vue'
+import MoveStrip from './components/MoveStrip.vue'
 import { moveToUci, toFen, uciToMove } from './core/fen'
 import { capturedBy, createGame, currentPosition, gameResult, lastMove, playMove, type Game } from './core/game'
 import { movesToVietnamese } from './core/notation'
@@ -459,6 +460,8 @@ function onLoadFen(fen: string) {
       <button type="button" class="back" @click="backToLobby"><span aria-hidden="true">←</span> Sảnh</button>
       <div class="mini-plaque"><h1>Cờ Tướng</h1></div>
       <span class="mode">{{ modeLabel }}</span>
+      <!-- Điện thoại: nút Ván mới lên đầu trang thay cho thẻ chế độ -->
+      <button type="button" class="new-game-mini" @click="requestNewGame">Ván mới</button>
     </header>
 
     <!-- Màn rộng: bàn cờ bên trái, cột bên phải gồm người chơi trên, trạng thái, lịch sử, người chơi dưới, nút.
@@ -499,6 +502,13 @@ function onLoadFen(fen: string) {
         :active="!isOver && position.turn === bottomColor"
         :thinking="thinking && bottomColor === aiColor && vsAI"
         :captured="capturedBy(game, bottomColor)"
+      />
+
+      <MoveStrip
+        class="strip"
+        :notations="notations"
+        :first-turn="game.positions[0]!.turn"
+        :first-number="game.positions[0]!.fullmoveNumber"
       />
 
       <div class="controls">
@@ -764,6 +774,12 @@ h1 {
 .controls {
   grid-area: controls;
 }
+/* Dải nước đi viết tắt và nút Ván mới nhỏ trên đầu trang: chỉ dùng trên điện thoại */
+/* (chọn qua .app .layout để thắng display của style scoped trong component) */
+.app .layout > .strip,
+.new-game-mini {
+  display: none;
+}
 .notes {
   grid-area: notes;
 }
@@ -883,19 +899,46 @@ h1 {
   .layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-    grid-template-areas: 'top' 'board' 'bottom' 'controls' 'notes' 'history';
+    grid-template-areas: 'top' 'board' 'bottom' 'strip' 'notes';
     row-gap: 6px;
   }
   .board-frame {
     padding: 6px;
     border-radius: 9px;
   }
-  .history {
-    height: 200px;
+  /* Điện thoại: bỏ cuộn lịch sử và nút Ván mới to; thay bằng dải nước đi gọn + nút nhỏ trên đầu trang */
+  .app .layout > .history,
+  .controls,
+  .game-header .mode {
+    display: none;
   }
-  .controls .new-game {
-    flex: none;
-    min-width: 180px;
+  .app .layout > .strip {
+    display: flex;
+    grid-area: strip;
+  }
+  .new-game-mini {
+    display: block;
+    justify-self: end;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    min-height: 34px;
+    padding: 3px 10px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #c8382b, #8e1b12);
+    color: #fff3d6;
+    box-shadow:
+      inset 0 0 0 1.5px var(--gold),
+      0 2px 0 #5a0e0a;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .new-game-mini:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 0 0 1.5px var(--gold);
   }
   .mini-plaque {
     padding: 1px 14px 3px;

@@ -14,7 +14,7 @@ Web game cờ tướng chơi với máy, chạy hoàn toàn trên trình duyệt
 - Hoà khi lặp lại cùng thế cờ 3 lần; **chiếu mãi thì thua** (bản đơn giản, chưa có luật đuổi mãi); hoà sau 50 nước không ăn quân.
 - Chơi với máy (5 cấp) hoặc 2 người trên cùng máy; chọn cầm Đỏ hay Đen (bàn cờ tự lật).
 - Chấm gợi ý nước đi, đánh dấu nước vừa đi, báo "Chiếu!", hộp thông báo kết thúc ván kèm lý do.
-- Lịch sử nước đi theo **ký hiệu Việt** ("Pháo 2 bình 5", "Mã 8 tiến 7", "Xe trước tiến 2").
+- Lịch sử nước đi theo **ký hiệu Việt** ("Pháo 2 bình 5", "Mã 8 tiến 7", "Xe trước tiến 2"); trên điện thoại là một dải ngang viết tắt ("P2-5", "M8.7", "Xt.2").
 - Ván mới, quay về sảnh (ván dở được lưu để chơi tiếp).
 - Hiệu ứng: quân nhấc lên khi chọn, trượt và nảy khi đặt xuống, quân bị ăn bay ra, vệt nước vừa đi, dấu "Chiếu!"; sảnh mở cổng và cuộn giấy, hộp kết thúc ván dạng cuộn (thua thì ngả xám rồi bị xé). Tắt hết nếu hệ điều hành bật "giảm chuyển động".
 - Giao diện co giãn tới điện thoại 360 px; nhớ cấp độ và màu quân đã chọn.

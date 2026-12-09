@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { START_FEN, parseFen, uciToMove } from './fen'
 import { createGame, playMove } from './game'
-import { fileNumber, moveToVietnamese, movesToVietnamese } from './notation'
+import { abbreviateVietnamese, fileNumber, moveToVietnamese, movesToVietnamese } from './notation'
 
 const start = parseFen(START_FEN)
 const v = (fen: string, uci: string) => moveToVietnamese(parseFen(fen), uciToMove(uci))
@@ -126,5 +126,36 @@ describe('Cả ván', () => {
       'Xe 1 bình 2',
       'Pháo 8 bình 9',
     ])
+  })
+})
+
+describe('Ký hiệu viết tắt', () => {
+  it('rút gọn tên quân, trước/sau và hành động', () => {
+    const ab = abbreviateVietnamese
+    expect(ab('Pháo 2 bình 5')).toBe('P2-5')
+    expect(ab('Mã 8 tiến 7')).toBe('M8.7')
+    expect(ab('Xe 1 thoái 2')).toBe('X1/2')
+    expect(ab('Xe trước tiến 2')).toBe('Xt.2')
+    expect(ab('Tốt giữa bình 4')).toBe('Bg-4')
+    expect(ab('Tốt 3 tiến 1')).toBe('B3.1')
+    expect(ab('Tướng 5 thoái 1')).toBe('Tg5/1')
+    expect(ab('Sĩ 4 tiến 5')).toBe('S4.5')
+    expect(ab('Tượng 3 tiến 5')).toBe('T3.5')
+  })
+  it('chuỗi lạ thì giữ nguyên', () => {
+    const ab = abbreviateVietnamese
+    expect(ab('…')).toBe('…')
+  })
+  it('rút gọn được mọi nước của một ván thật', () => {
+    const g = ['h3e3', 'h10g8', 'h1g3', 'i10h10', 'i1h1', 'b10c8']
+    let game = createGame()
+    const out: string[] = []
+    for (const u of g) {
+      const pos = game.positions[game.positions.length - 1]!
+      const move = uciToMove(u)
+      out.push(moveToVietnamese(pos, move))
+      game = playMove(game, move)
+    }
+    for (const s of out) expect(abbreviateVietnamese(s)).toMatch(/^(Tg|S|T|M|X|P|B)([1-9]|t|s|g)[./-][1-9]$/)
   })
 })
