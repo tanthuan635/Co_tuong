@@ -42,6 +42,8 @@ src/
   components/     # BoardView (SVG, quân trượt), MoveList, GameOverDialog, FenPanel (dev)
   settings.ts     # lưu cấp độ + màu quân + ván dở vào localStorage
   progress.ts     # mở khoá cấp độ (maxUnlockedLevel, localStorage): hàm thuần + test
+  progressCode.ts # mã chuyển tiến độ CT-XXXX-XXXX: mã hoá/giải mã, checksum, quy tắc nhập (hàm thuần + test)
+  pwa/            # đăng ký service worker, nút cài đặt (install.ts có test)
   App.vue
 scripts/copy-engine.mjs   # postinstall: copy engine vào public/engine/ (file .js/.wasm bị gitignore)
 docs/                     # ảnh chụp màn hình cho README
@@ -121,13 +123,19 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Cài đặt đã lưu mà chọn cấp chưa mở thì lùi về cấp cao nhất đã mở. Sảnh hiện cấp khoá (mờ, ổ khoá, "Thắng cấp N để mở"). Hộp kết thúc ván hiện "Đã mở khoá cấp…" + nút "Chơi cấp N", thắng cấp 5 khi đã mở hết thì chúc mừng riêng.
 - Chế độ dev: nút "Mở tất cả" / "Reset tiến độ". `test:webkit` dùng `page.addInitScript` đặt maxUnlockedLevel = 5 để test được cấp 5.
 
+### Mã tiến độ (`src/progressCode.ts`)
+- `CT-` + 8 ký tự, bảng chữ 31 ký tự (bỏ 0/O, 1/I/L): [phiên bản][5 ký tự dữ liệu][2 ký tự kiểm tra]. Dữ liệu = (cấp đã mở 1–5, đối thủ 0–5, màu) xáo bằng phép nhân khả nghịch mod 31⁵; kiểm tra = tổng có trọng số mod 31 (bắt mọi lỗi sai 1 ký tự).
+- Đổi định dạng thì tăng `CODE_VERSION` và vẫn đọc được v1; mã có phiên bản lớn hơn thì báo "phiên bản mới hơn".
+- Quy tắc nhập: cấp cao hơn áp dụng ngay; thấp hơn/bằng thì hỏi (nút "Không" focus sẵn). Cài đặt áp dụng qua `applyImport` (đối thủ kẹp về cấp đã mở).
+- Giao diện: `TransferDialog.vue` (dùng khung chung `ScrollDialog.vue`; nút trong slot dùng class `scroll-btn`). Nút mở ở sảnh: `.transfer-inline` (điện thoại) và `.transfer-corner` (desktop, góc thẻ luật).
+
 ### PWA và offline
 - Manifest `public/manifest.webmanifest`, icon SVG trong `public/icons/`; sửa SVG xong thì chạy `node scripts/make-icons.mjs` để xuất lại PNG.
 - Service worker tự viết (không dùng vite-plugin-pwa): `scripts/sw-template.js` + plugin `scripts/sw-plugin.mjs` sinh `dist/sw.js` (precache mọi file, phiên bản = băm nội dung + template). Chỉ đăng ký ở bản build (`src/pwa/serviceWorker.ts`).
 - Service worker luôn gắn lại COOP/COEP vào response và dùng `ignoreVary` khi tra cache (server có thể trả `Vary: Origin`, thẻ `<script crossorigin>` gửi Origin nên không khớp). Bỏ một trong hai thì offline hỏng hoặc mất cross-origin isolation (cấp 5 hỏng).
 - Không tự skipWaiting: có bản mới thì `UpdateToast` hiện "Có phiên bản mới, bấm để tải lại".
 - Nút cài ở sảnh: `src/pwa/install.ts` (hàm thuần có test). iOS mở hướng dẫn kèm hình `IosInstallArt`. "Để sau" lưu ở key `co-tuong:install-dismissed:v1`, 7 ngày.
-- `npm run test:webkit` gồm cả `e2e/offline.spec.ts`.
+- `npm run test:webkit` gồm cả `e2e/offline.spec.ts` và `e2e/progress-code.spec.ts`.
 
 ### Chưa làm / để sau
 - Luật đuổi mãi; đồng hồ.
