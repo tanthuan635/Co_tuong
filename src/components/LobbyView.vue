@@ -4,6 +4,7 @@
 import { computed, ref, watch } from 'vue'
 import type { Color } from '../core/types'
 import { LEVELS } from '../engine/levels'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 export type ColorChoice = Color | 'random'
 
@@ -77,7 +78,14 @@ function leaveThen(action: () => void) {
   window.setTimeout(action, LEAVE_MS)
 }
 
+/** Còn ván dở thì hỏi ngay tại sảnh; Huỷ là ở lại sảnh, không có gì thay đổi. */
+const confirmOpen = ref(false)
 function start() {
+  if (props.savedGame) confirmOpen.value = true
+  else startNow()
+}
+function startNow() {
+  confirmOpen.value = false
   const opts = { opponent: mode.value === 'pvp' ? 0 : level.value, color: color.value }
   leaveThen(() => emit('start', opts))
 }
@@ -378,6 +386,16 @@ function continueGame() {
     </div>
     </div>
     </div>
+    <ConfirmDialog
+      :open="confirmOpen"
+      title="Bắt đầu ván mới?"
+      :message="savedGame ? `Ván đang chơi dở (${savedGame.title}, ${savedGame.detail}) sẽ mất.` : ''"
+      confirm-text="Ván mới"
+      cancel-text="Ở lại"
+      seal="新"
+      @confirm="startNow"
+      @cancel="confirmOpen = false"
+    />
   </section>
 </template>
 

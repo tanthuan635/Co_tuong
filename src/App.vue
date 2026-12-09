@@ -338,7 +338,7 @@ function onConfirm() {
 }
 
 function requestNewGame() {
-  if (gameInProgress.value) askConfirm('Bắt đầu ván mới?', 'Ván đang chơi sẽ mất.', 'Ván mới', onNewGame)
+  if (gameInProgress.value) askConfirm('Bắt đầu ván mới?', 'Ván đang chơi dở sẽ mất.', 'Ván mới', onNewGame)
   else onNewGame()
 }
 
@@ -361,15 +361,12 @@ const savedGameInfo = computed(() =>
     : null,
 )
 
+// Sảnh đã tự hỏi xác nhận khi còn ván dở, tới đây là vào ván mới luôn
 function startFromLobby(opts: { opponent: number; color: ColorChoice }) {
-  const apply = () => {
-    opponent.value = opts.opponent
-    playerColor.value = opts.color === 'random' ? (Math.random() < 0.5 ? 'red' : 'black') : opts.color
-    onNewGame()
-    screen.value = 'game'
-  }
-  if (gameInProgress.value) askConfirm('Bắt đầu ván mới?', 'Ván đang chơi dở sẽ mất.', 'Ván mới', apply)
-  else apply()
+  opponent.value = opts.opponent
+  playerColor.value = opts.color === 'random' ? (Math.random() < 0.5 ? 'red' : 'black') : opts.color
+  onNewGame()
+  screen.value = 'game'
 }
 
 function backToLobby() {
