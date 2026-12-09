@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Bản maskable: nền tràn viền (hệ điều hành tự cắt bo góc/tròn), quân nằm trong vùng an toàn 80% -->
+  <defs>
+    <radialGradient id="lacquer" cx="0.5" cy="0.4" r="0.75">
+      <stop offset="0" stop-color="#b02a1f" />
+      <stop offset="0.55" stop-color="#7d1712" />
+      <stop offset="1" stop-color="#4f0c08" />
+    </radialGradient>
+    <radialGradient id="ivory" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#fffaf0" />
+      <stop offset="0.7" stop-color="#f5e4c0" />
+      <stop offset="1" stop-color="#ddc28c" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1b8" />
+      <stop offset="0.45" stop-color="#e3bf62" />
+      <stop offset="1" stop-color="#a8812f" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#lacquer)" />
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#gold)" stroke-width="6" />
+  <circle cx="256" cy="256" r="184" fill="none" stroke="#a8812f" stroke-width="2" />
+  <circle cx="256" cy="266" r="140" fill="#7a5328" />
+  <circle cx="256" cy="256" r="140" fill="url(#ivory)" stroke="url(#gold)" stroke-width="7" />
+  <circle cx="256" cy="256" r="114" fill="none" stroke="#a31c14" stroke-width="7" />
+  <circle cx="256" cy="256" r="104" fill="none" stroke="#a31c14" stroke-width="2" opacity="0.6" />
+  <text x="256" y="310" text-anchor="middle" font-size="156" font-weight="700" fill="#a31c14"
+    font-family="KaiTi, STKaiti, 'Noto Serif SC', 'Songti SC', SimSun, serif">帥</text>
+</svg>
