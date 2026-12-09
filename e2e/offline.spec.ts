@@ -52,10 +52,10 @@ test('offline: trang vẫn mở, vẫn cross-origin isolated, cấp 1 chơi đư
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true)
   expect(await page.evaluate(() => typeof SharedArrayBuffer)).toBe('function')
 
-  // Chuyển tiến độ chạy hoàn toàn trên máy: mở hộp, nhập mã cấp 3 (CT-3GFZ-SGH7 = cấp 3, đối thủ cấp 1, cầm Đỏ) khi đang offline
+  // Chuyển tiến độ chạy hoàn toàn trên máy: mở hộp, nhập mã cấp 3 (CT-32UR-G56K = cấp 3, đối thủ cấp 1, cầm Đỏ) khi đang offline
   await page.locator('.transfer-inline:visible, .transfer-corner:visible').first().click()
   await expect(page.locator('.code')).toHaveText(/^CT-/)
-  await page.fill('#progress-code-input', 'CT-3GFZ-SGH7')
+  await page.fill('#progress-code-input', 'CT-32UR-G56K')
   await page.getByRole('button', { name: 'Nhập', exact: true }).click()
   await expect(page.locator('#progress-code-msg')).toHaveText('Đã mở khoá tới cấp 3.')
   await page.getByRole('button', { name: 'Đóng' }).click()

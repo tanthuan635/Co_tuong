@@ -5,13 +5,17 @@ const PROGRESS_KEY = 'co-tuong:progress:v1'
 const SETTINGS_KEY = 'co-tuong:settings:v1'
 
 /** Mở một máy mới (context riêng, localStorage trống) với cùng cấu hình thiết bị của project. */
-async function newMachine(browser: Browser, use: object, init?: { level: number; opponent: number; color: string }) {
+async function newMachine(
+  browser: Browser,
+  use: object,
+  init?: { level: number; opponent: number; color: string; choice?: string },
+) {
   const ctx = await browser.newContext(use)
   if (init) {
     await ctx.addInitScript(
       ([pk, sk, i]) => {
         localStorage.setItem(pk, JSON.stringify({ maxUnlockedLevel: i.level }))
-        localStorage.setItem(sk, JSON.stringify({ opponent: i.opponent, playerColor: i.color }))
+        localStorage.setItem(sk, JSON.stringify({ opponent: i.opponent, playerColor: i.color, colorChoice: i.choice ?? i.color }))
       },
       [PROGRESS_KEY, SETTINGS_KEY, init] as const,
     )
@@ -69,6 +73,7 @@ test('xuất mã ở máy cũ, nhập ở máy mới: mở đúng cấp và cài
   expect(JSON.parse((await b.page.evaluate((k) => localStorage.getItem(k), SETTINGS_KEY))!)).toEqual({
     opponent: 3,
     playerColor: 'black',
+    colorChoice: 'black',
   })
 
   // Vẫn còn sau khi tải lại trang
@@ -78,11 +83,13 @@ test('xuất mã ở máy cũ, nhập ở máy mới: mở đúng cấp và cài
   await b.ctx.close()
 })
 
-test('mã có cấp thấp hơn: hỏi xác nhận, mặc định là không', async ({ browser }, testInfo) => {
+test('mã có cấp thấp hơn: hỏi xác nhận, mặc định là không; màu Ngẫu nhiên đi theo mã', async ({ browser }, testInfo) => {
   const use = testInfo.project.use
-  const a = await newMachine(browser, use, { level: 2, opponent: 2, color: 'red' })
+  // Máy cũ chọn màu Ngẫu nhiên
+  const a = await newMachine(browser, use, { level: 2, opponent: 2, color: 'red', choice: 'random' })
   await openTransfer(a.page)
   const code = (await a.page.locator('.code').textContent())!.trim()
+  await expect(a.page.locator('.code-summary')).toContainText('màu ngẫu nhiên')
   await a.ctx.close()
 
   const b = await newMachine(browser, use, { level: 5, opponent: 5, color: 'red' })
@@ -101,6 +108,10 @@ test('mã có cấp thấp hơn: hỏi xác nhận, mặc định là không', a
   await confirm.getByRole('button', { name: 'Vẫn dùng' }).click()
   await expect(b.page.locator('#progress-code-msg')).toHaveText('Đã dùng mã: tiến độ bây giờ là cấp 2.')
   expect(JSON.parse((await b.page.evaluate((k) => localStorage.getItem(k), PROGRESS_KEY))!)).toEqual({ maxUnlockedLevel: 2 })
-  expect(JSON.parse((await b.page.evaluate((k) => localStorage.getItem(k), SETTINGS_KEY))!).opponent).toBe(2)
+  const settings = JSON.parse((await b.page.evaluate((k) => localStorage.getItem(k), SETTINGS_KEY))!)
+  expect(settings.opponent).toBe(2)
+  expect(settings.colorChoice).toBe('random')
+  await b.page.getByRole('button', { name: 'Đóng' }).click()
+  await expect(b.page.getByRole('radio', { name: /^Ngẫu nhiên/ })).toHaveAttribute('aria-checked', 'true')
   await b.ctx.close()
 })

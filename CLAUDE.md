@@ -40,7 +40,7 @@ src/
                   #   search.ts, params.ts, worker.ts, MinimaxEngine.ts, match.ts (bộ đấu cặp)
     fairy/        # Fairy-Stockfish WASM (cấp 5): worker.ts, FairyStockfishEngine.ts, support.ts, uci.ts
   components/     # BoardView (SVG, quân trượt), MoveList, GameOverDialog, FenPanel (dev)
-  settings.ts     # lưu cấp độ + màu quân + ván dở vào localStorage
+  settings.ts     # lưu cấp độ + màu quân (kèm lựa chọn Ngẫu nhiên: colorChoice) + ván dở vào localStorage
   progress.ts     # mở khoá cấp độ (maxUnlockedLevel, localStorage): hàm thuần + test
   progressCode.ts # mã chuyển tiến độ CT-XXXX-XXXX: mã hoá/giải mã, checksum, quy tắc nhập (hàm thuần + test)
   pwa/            # đăng ký service worker, nút cài đặt (install.ts có test)
@@ -124,7 +124,7 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Chế độ dev: nút "Mở tất cả" / "Reset tiến độ". `test:webkit` dùng `page.addInitScript` đặt maxUnlockedLevel = 5 để test được cấp 5.
 
 ### Mã tiến độ (`src/progressCode.ts`)
-- `CT-` + 8 ký tự, bảng chữ 31 ký tự (bỏ 0/O, 1/I/L): [phiên bản][5 ký tự dữ liệu][2 ký tự kiểm tra]. Dữ liệu = (cấp đã mở 1–5, đối thủ 0–5, màu) xáo bằng phép nhân khả nghịch mod 31⁵; kiểm tra = tổng có trọng số mod 31 (bắt mọi lỗi sai 1 ký tự).
+- `CT-` + 8 ký tự, bảng chữ 31 ký tự (bỏ 0/O, 1/I/L): [phiên bản][5 ký tự dữ liệu][2 ký tự kiểm tra]. Dữ liệu = (cấp đã mở 1–5, đối thủ 0–5, màu Đỏ/Đen/Ngẫu nhiên) xáo bằng phép nhân khả nghịch mod 31⁵; kiểm tra = tổng có trọng số mod 31 (bắt mọi lỗi sai 1 ký tự).
 - Đổi định dạng thì tăng `CODE_VERSION` và vẫn đọc được v1; mã có phiên bản lớn hơn thì báo "phiên bản mới hơn".
 - Quy tắc nhập: cấp cao hơn áp dụng ngay; thấp hơn/bằng thì hỏi (nút "Không" focus sẵn). Cài đặt áp dụng qua `applyImport` (đối thủ kẹp về cấp đã mở).
 - Giao diện: `TransferDialog.vue` (dùng khung chung `ScrollDialog.vue`; nút trong slot dùng class `scroll-btn`). Nút mở ở sảnh: `.transfer-inline` (điện thoại) và `.transfer-corner` (desktop, góc thẻ luật).

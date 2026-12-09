@@ -73,7 +73,7 @@ src/
 
 ## Kiểm thử và đo đạc
 
-`npm run test:run` chạy 215 test (luật, FEN, ký hiệu, engine, mở khoá cấp độ, PWA, mã tiến độ).
+`npm run test:run` chạy 217 test (luật, FEN, ký hiệu, engine, mở khoá cấp độ, PWA, mã tiến độ).
 
 **Perft** từ thế ban đầu (số thế cờ ở độ sâu n):
 
@@ -131,7 +131,7 @@ Nối repo GitHub vào Vercel là đủ; cấu hình nằm sẵn trong `vercel.j
 Định dạng (`src/progressCode.ts`, hàm thuần có test):
 
 - `CT-` + 8 ký tự, bảng chữ 31 ký tự `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (bỏ 0/O, 1/I/L cho dễ đọc và gõ tay). Nhập không phân biệt hoa thường, bỏ qua khoảng trắng và dấu gạch, có hay không có chữ `CT` đều được.
-- Ký tự 1 là phiên bản định dạng (v1); 5 ký tự kế là dữ liệu (cấp đã mở, đối thủ đang chọn, màu quân) được xáo bằng phép nhân khả nghịch modulo 31⁵; 2 ký tự cuối là tổng kiểm tra có trọng số modulo 31. Vì 31 là số nguyên tố, gõ sai bất kỳ 1 ký tự nào (hoặc đảo 2 ký tự liền nhau) đều bị phát hiện. Checksum chỉ để bắt gõ nhầm, không chống gian lận.
+- Ký tự 1 là phiên bản định dạng (v1); 5 ký tự kế là dữ liệu (cấp đã mở, đối thủ đang chọn, màu quân Đỏ/Đen/Ngẫu nhiên) được xáo bằng phép nhân khả nghịch modulo 31⁵; 2 ký tự cuối là tổng kiểm tra có trọng số modulo 31. Vì 31 là số nguyên tố, gõ sai bất kỳ 1 ký tự nào (hoặc đảo 2 ký tự liền nhau) đều bị phát hiện. Checksum chỉ để bắt gõ nhầm, không chống gian lận.
 - Mã sai, hỏng, rỗng hoặc phiên bản lạ đều báo lỗi tiếng Việt, không crash.
 - Chạy hoàn toàn trên máy nên dùng được cả khi offline và ở chế độ app.
 

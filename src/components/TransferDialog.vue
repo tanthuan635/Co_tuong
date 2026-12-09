@@ -2,7 +2,7 @@
 // Hộp "Chuyển tiến độ": xuất mã (sao chép / chia sẻ) và nhập mã từ máy khác.
 // Chạy hoàn toàn trên máy (không cần mạng), nên dùng được cả khi offline và ở chế độ app.
 import { computed, ref, watch } from 'vue'
-import type { Color } from '../core/types'
+import type { ColorChoice } from '../core/types'
 import { getLevel } from '../engine/levels'
 import {
   decodeProgress,
@@ -20,7 +20,7 @@ const props = defineProps<{
   maxUnlocked: number
   /** Lựa chọn đang có ở sảnh: 0 = hai người, 1..5 = cấp máy. */
   opponent: number
-  playerColor: Color
+  playerColor: ColorChoice
 }>()
 const emit = defineEmits<{ close: []; apply: [data: ProgressData] }>()
 
@@ -29,7 +29,7 @@ const code = computed(() =>
 )
 const summary = computed(() => {
   const mode = props.opponent === 0 ? 'chế độ hai người' : `cấp ${props.opponent} (${getLevel(props.opponent).label})`
-  return `Đã mở tới cấp ${props.maxUnlocked} · đang chọn ${mode} · cầm ${props.playerColor === 'red' ? 'Đỏ' : 'Đen'}`
+  return `Đã mở tới cấp ${props.maxUnlocked} · đang chọn ${mode} · ${props.playerColor === 'random' ? 'màu ngẫu nhiên' : `cầm ${props.playerColor === 'red' ? 'Đỏ' : 'Đen'}`}`
 })
 
 // ---- Xuất ----

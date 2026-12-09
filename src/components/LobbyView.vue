@@ -2,7 +2,7 @@
 // Sảnh game: màn hình đầu tiên khi mở web. Chọn chế độ, cấp độ, màu quân rồi vào ván.
 // Bố cục: hoành phi (biển hiệu) căn giữa ở trên, bên dưới là 2 thẻ bằng nhau: Luật cơ bản | Thiết lập ván.
 import { computed, ref, watch } from 'vue'
-import type { Color } from '../core/types'
+import type { Color, ColorChoice } from '../core/types'
 import { LEVELS } from '../engine/levels'
 import ConfirmDialog from './ConfirmDialog.vue'
 import IosInstallArt from './IosInstallArt.vue'
@@ -10,11 +10,12 @@ import TransferDialog from './TransferDialog.vue'
 import type { ProgressData } from '../progressCode'
 import { installVisible, requestInstall, snoozeInstall } from '../pwa/install'
 
-export type ColorChoice = Color | 'random'
 
 const props = defineProps<{
   opponent: number
   playerColor: Color
+  /** Lựa chọn màu đã lưu ở sảnh (có thể là ngẫu nhiên). */
+  colorChoice: ColorChoice
   /** Mô tả ván đang chơi dở (nếu có) để hiện nút "Tiếp tục". */
   savedGame: { title: string; detail: string } | null
   /** Cấp cao nhất đã mở khoá (cấp lớn hơn bị khoá). */
@@ -36,7 +37,7 @@ watch(
   },
 )
 const isLocked = (lv: number) => lv > props.maxUnlocked
-const color = ref<ColorChoice>(props.playerColor)
+const color = ref<ColorChoice>(props.colorChoice)
 // Cài đặt đổi từ bên ngoài (vd. vừa nhập mã tiến độ): cập nhật lựa chọn trên sảnh
 watch(
   () => props.opponent,
@@ -46,15 +47,15 @@ watch(
   },
 )
 watch(
-  () => props.playerColor,
+  () => props.colorChoice,
   (c) => (color.value = c),
 )
 
 // ---- Chuyển tiến độ sang máy khác (mã CT-XXXX-XXXX) ----
 const transferOpen = ref(false)
-/** Mã xuất theo đúng lựa chọn đang có trên sảnh; màu "ngẫu nhiên" thì lấy màu đã lưu. */
+/** Mã xuất theo đúng lựa chọn đang có trên sảnh (kể cả màu "ngẫu nhiên"). */
 const exportOpponent = computed(() => (mode.value === 'pvp' ? 0 : level.value))
-const exportColor = computed(() => (color.value === 'random' ? props.playerColor : color.value))
+const exportColor = computed(() => color.value)
 
 const DESCRIPTIONS: Record<number, string> = {
   1: 'Mới tập chơi, hay đi hớ quân',

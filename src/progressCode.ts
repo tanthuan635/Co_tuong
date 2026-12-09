@@ -3,14 +3,14 @@
 // Bảng chữ: 2–9 và A–Z, bỏ các ký tự dễ nhầm 0/O, 1/I/L => 31 ký hiệu (31 là số nguyên tố).
 // 8 ký tự sau "CT":
 //   [0]     phiên bản định dạng (hiện là 1)
-//   [1..5]  dữ liệu: số P (cấp đã mở, đối thủ đang chọn, màu quân) được xáo bằng phép nhân khả nghịch
+//   [1..5]  dữ liệu: số P (cấp đã mở, đối thủ đang chọn, màu quân: Đỏ/Đen/Ngẫu nhiên) được xáo bằng phép nhân khả nghịch
 //           modulo 31^5 để mã trông khác nhau; giải mã ra P ngoài khoảng hợp lệ thì coi là mã hỏng
 //   [6..7]  2 ký tự kiểm tra: tổng có trọng số modulo 31. Vì 31 nguyên tố và trọng số khác 0,
 //           gõ sai bất kỳ 1 ký tự nào (hoặc đảo 2 ký tự liền nhau khác nhau) đều bị phát hiện.
 // Mục đích là phát hiện gõ nhầm, không phải chống gian lận.
 
 import { clampLevel, MAX_LEVEL, MIN_LEVEL } from './progress'
-import type { Color } from './core/types'
+import type { ColorChoice } from './core/types'
 
 export const CODE_VERSION = 1
 export const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
@@ -20,15 +20,16 @@ const SPACE = BASE ** DATA_LEN // 31^5 = 28 629 151
 const SCRAMBLE_MUL = 1234567
 const SCRAMBLE_ADD = 9876543
 const OPPONENTS = MAX_LEVEL + 1 // 0 = hai người, 1..5 = cấp máy
-const COLORS: Color[] = ['red', 'black']
-const PAYLOADS = MAX_LEVEL * OPPONENTS * COLORS.length // 60
+const COLORS: ColorChoice[] = ['red', 'black', 'random']
+const PAYLOADS = MAX_LEVEL * OPPONENTS * COLORS.length // 90
 
 export interface ProgressData {
   /** Cấp cao nhất đã mở khoá (1..5). */
   maxUnlocked: number
   /** Đối thủ đang chọn: 0 = hai người, 1..5 = cấp của máy. */
   opponent: number
-  playerColor: Color
+  /** Màu chọn ở sảnh, kể cả "ngẫu nhiên" (bốc thăm khi vào ván). */
+  playerColor: ColorChoice
 }
 
 export type DecodeResult = { ok: true; data: ProgressData } | { ok: false; error: string }
@@ -67,7 +68,7 @@ function checksum(values: number[]): [number, number] {
 function toPayload(d: ProgressData): number {
   const max = Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.round(d.maxUnlocked)))
   const opponent = clampLevel(Math.round(d.opponent), max)
-  const color = d.playerColor === 'black' ? 1 : 0
+  const color = Math.max(0, COLORS.indexOf(d.playerColor))
   return ((max - 1) * OPPONENTS + opponent) * COLORS.length + color
 }
 

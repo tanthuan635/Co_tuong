@@ -3,17 +3,22 @@
 
 import { moveToUci, toFen, uciToMove } from './core/fen'
 import { createGame, playMove, type Game } from './core/game'
-import type { Color } from './core/types'
+import type { Color, ColorChoice } from './core/types'
 import { LEVELS } from './engine/levels'
 
 export interface Settings {
   /** 0 = hai người, 1..5 = cấp độ của máy. */
   opponent: number
+  /** Màu đang cầm (với ván ngẫu nhiên là màu đã bốc thăm). */
   playerColor: Color
+  /** Lựa chọn màu ở sảnh; thiếu (dữ liệu cũ) thì coi như bằng playerColor. */
+  colorChoice?: ColorChoice
 }
 
 const KEY = 'co-tuong:settings:v1'
-export const DEFAULT_SETTINGS: Settings = { opponent: 1, playerColor: 'red' }
+export const DEFAULT_SETTINGS: Settings = { opponent: 1, playerColor: 'red', colorChoice: 'red' }
+
+const isColorChoice = (v: unknown): v is ColorChoice => v === 'red' || v === 'black' || v === 'random'
 
 function isValid(value: unknown): value is Settings {
   if (!value || typeof value !== 'object') return false
@@ -27,7 +32,13 @@ export function loadSettings(): Settings {
     const raw = globalThis.localStorage?.getItem(KEY)
     if (!raw) return { ...DEFAULT_SETTINGS }
     const parsed: unknown = JSON.parse(raw)
-    return isValid(parsed) ? { opponent: parsed.opponent, playerColor: parsed.playerColor } : { ...DEFAULT_SETTINGS }
+    if (!isValid(parsed)) return { ...DEFAULT_SETTINGS }
+    const choice = (parsed as { colorChoice?: unknown }).colorChoice
+    return {
+      opponent: parsed.opponent,
+      playerColor: parsed.playerColor,
+      colorChoice: isColorChoice(choice) ? choice : parsed.playerColor,
+    }
   } catch {
     return { ...DEFAULT_SETTINGS }
   }

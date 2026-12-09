@@ -5,7 +5,7 @@ import ConfirmDialog from './components/ConfirmDialog.vue'
 import PlayerBar from './components/PlayerBar.vue'
 import FenPanel from './components/FenPanel.vue'
 import GameOverDialog from './components/GameOverDialog.vue'
-import LobbyView, { type ColorChoice } from './components/LobbyView.vue'
+import LobbyView from './components/LobbyView.vue'
 import MoveList from './components/MoveList.vue'
 import MoveStrip from './components/MoveStrip.vue'
 import UpdateToast from './components/UpdateToast.vue'
@@ -13,7 +13,7 @@ import { moveToUci, toFen, uciToMove } from './core/fen'
 import { capturedBy, createGame, currentPosition, gameResult, lastMove, playMove, type Game } from './core/game'
 import { movesToVietnamese } from './core/notation'
 import { findKing, isInCheck, legalMovesFrom } from './core/rules'
-import { opposite, type Color, type Square } from './core/types'
+import { opposite, type Color, type ColorChoice, type Square } from './core/types'
 import { LEVELS, getLevel } from './engine/levels'
 import { MinimaxEngine } from './engine/minimax/MinimaxEngine'
 import { NO_MOVE, type Engine, type SearchInfo } from './engine/types'
@@ -31,11 +31,15 @@ const game = shallowRef<Game>(restored?.game ?? createGame())
 const selected = ref<Square | null>(null)
 /** Màu người chơi cầm (luôn ở phía dưới bàn cờ). */
 const playerColor = ref<Color>(saved.playerColor)
+/** Lựa chọn màu ở sảnh (Đỏ/Đen/Ngẫu nhiên), lưu cùng cài đặt và đi theo mã tiến độ. */
+const colorChoice = ref<ColorChoice>(loadSettings().colorChoice ?? saved.playerColor)
 /** Cấp cao nhất đã mở khoá (lưu localStorage). */
 const maxUnlocked = ref(loadProgress().maxUnlockedLevel)
 /** 0 = hai người chơi; 1..5 = đánh với máy ở cấp tương ứng. Cấp đã lưu mà còn khoá thì lùi về cấp đã mở. */
 const opponent = ref<number>(clampLevel(saved.opponent, maxUnlocked.value))
-watch([opponent, playerColor], () => saveSettings({ opponent: opponent.value, playerColor: playerColor.value }))
+watch([opponent, playerColor, colorChoice], () =>
+  saveSettings({ opponent: opponent.value, playerColor: playerColor.value, colorChoice: colorChoice.value }),
+)
 
 const vsAI = computed(() => opponent.value > 0)
 const aiColor = computed(() => opposite(playerColor.value))
@@ -108,7 +112,9 @@ function onImportProgress(data: ProgressData) {
   const next = applyImport(data)
   setUnlocked(next.maxUnlocked)
   opponent.value = next.opponent
-  playerColor.value = next.playerColor
+  colorChoice.value = next.playerColor
+  // "Ngẫu nhiên" thì giữ màu đang cầm; bốc thăm lại khi bấm Chơi ngay
+  if (next.playerColor !== 'random') playerColor.value = next.playerColor
 }
 
 function setUnlocked(level: number) {
@@ -374,6 +380,7 @@ const savedGameInfo = computed(() =>
 
 // Sảnh đã tự hỏi xác nhận khi còn ván dở, tới đây là vào ván mới luôn
 function startFromLobby(opts: { opponent: number; color: ColorChoice }) {
+  colorChoice.value = opts.color
   opponent.value = opts.opponent
   playerColor.value = opts.color === 'random' ? (Math.random() < 0.5 ? 'red' : 'black') : opts.color
   onNewGame()
@@ -460,6 +467,7 @@ function onLoadFen(fen: string) {
       v-if="screen === 'lobby'"
       :opponent="opponent"
       :player-color="playerColor"
+      :color-choice="colorChoice"
       :saved-game="savedGameInfo"
       :max-unlocked="maxUnlocked"
       @start="startFromLobby"

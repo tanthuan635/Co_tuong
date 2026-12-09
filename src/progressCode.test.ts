@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Color } from './core/types'
+import type { ColorChoice } from './core/types'
 import {
   ALPHABET,
   applyImport,
@@ -11,9 +11,9 @@ import {
   type ProgressData,
 } from './progressCode'
 
-const COLORS: Color[] = ['red', 'black']
+const COLORS: ColorChoice[] = ['red', 'black', 'random']
 
-/** Mọi tổ hợp hợp lệ: cấp đã mở 1–5, đối thủ 0..cấp đã mở, 2 màu. */
+/** Mọi tổ hợp hợp lệ: cấp đã mở 1–5, đối thủ 0..cấp đã mở, 3 lựa chọn màu (Đỏ, Đen, Ngẫu nhiên). */
 function allValid(): ProgressData[] {
   const out: ProgressData[] = []
   for (let max = 1; max <= 5; max++)
@@ -45,6 +45,10 @@ describe('Định dạng mã', () => {
 })
 
 describe('Xuất rồi nhập lại', () => {
+  it('đủ 60 tổ hợp: (2+3+4+5+6 lựa chọn đối thủ) × 3 màu', () => {
+    expect(allValid()).toHaveLength(60)
+    expect(allValid().filter((d) => d.playerColor === 'random')).toHaveLength(20)
+  })
   it('ra đúng dữ liệu với mọi cấp 1–5 và mọi cài đặt', () => {
     for (const d of allValid()) {
       const r = decodeProgress(encodeProgress(d))
@@ -54,6 +58,12 @@ describe('Xuất rồi nhập lại', () => {
   it('đối thủ vượt cấp đã mở thì kẹp lại khi xuất', () => {
     const r = decodeProgress(encodeProgress({ maxUnlocked: 2, opponent: 5, playerColor: 'black' }))
     expect(r).toEqual({ ok: true, data: { maxUnlocked: 2, opponent: 2, playerColor: 'black' } })
+  })
+  it('màu "ngẫu nhiên" giữ nguyên, không bị đổi thành Đỏ/Đen', () => {
+    for (let max = 1; max <= 5; max++) {
+      const r = decodeProgress(encodeProgress({ maxUnlocked: max, opponent: max, playerColor: 'random' }))
+      expect(r.ok && r.data.playerColor).toBe('random')
+    }
   })
   it('chế độ hai người (đối thủ 0) giữ nguyên', () => {
     const r = decodeProgress(encodeProgress({ maxUnlocked: 1, opponent: 0, playerColor: 'red' }))
@@ -205,5 +215,6 @@ describe('Quy tắc nhập', () => {
       playerColor: 'black',
     })
     expect(applyImport({ maxUnlocked: 3, opponent: 0, playerColor: 'red' }).opponent).toBe(0)
+    expect(applyImport({ maxUnlocked: 4, opponent: 2, playerColor: 'random' }).playerColor).toBe('random')
   })
 })

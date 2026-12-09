@@ -8,6 +8,8 @@
 // Đỏ luôn ở dưới và đi trước.
 
 export type Color = 'red' | 'black'
+/** Lựa chọn màu ở sảnh: Đỏ, Đen hoặc bốc thăm khi vào ván. */
+export type ColorChoice = Color | 'random'
 
 export type PieceType =
   | 'king' // Tướng / Soái
