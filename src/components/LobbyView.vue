@@ -194,6 +194,10 @@ function start() {
     </header>
     <div class="door">
     <div class="panels">
+      <!-- Mỗi thẻ là một cuộn giấy treo: trục gỗ trên, giấy dó, trục nhỏ + bùa đỏ dưới -->
+      <div class="scroll scroll-rules">
+        <span class="scroll-rod" aria-hidden="true"></span>
+        <div class="scroll-body">
       <section class="panel rules" aria-labelledby="rules-title">
         <h2 id="rules-title">Luật cơ bản</h2>
         <ul class="rule-list">
@@ -204,7 +208,20 @@ function start() {
         </ul>
         <p class="rules-win">Chiếu bí hoặc làm đối phương hết nước đi là thắng. Chiếu mãi bị xử thua.</p>
       </section>
+          <span class="scroll-tail" aria-hidden="true">
+            <span class="scroll-rod small"></span>
+            <svg class="scroll-charm" viewBox="0 0 40 18">
+              <path class="charm-curl" d="M2 2 C8 3 12 6 15 10 M38 2 C32 3 28 6 25 10" />
+              <path class="charm-knot" d="M20 1 L25 6 L20 11 L15 6 Z" />
+              <circle class="charm-bead" cx="20" cy="14" r="3" />
+            </svg>
+          </span>
+        </div>
+      </div>
 
+      <div class="scroll scroll-setup">
+        <span class="scroll-rod" aria-hidden="true"></span>
+        <div class="scroll-body">
       <section class="panel setup" aria-label="Thiết lập ván">
         <h2>Chế độ</h2>
         <div class="segmented" :class="{ right: mode === 'pvp' }" role="radiogroup" aria-label="Chế độ chơi">
@@ -322,6 +339,16 @@ function start() {
           </button>
         </div>
       </section>
+          <span class="scroll-tail" aria-hidden="true">
+            <span class="scroll-rod small"></span>
+            <svg class="scroll-charm" viewBox="0 0 40 18">
+              <path class="charm-curl" d="M2 2 C8 3 12 6 15 10 M38 2 C32 3 28 6 25 10" />
+              <path class="charm-knot" d="M20 1 L25 6 L20 11 L15 6 Z" />
+              <circle class="charm-bead" cx="20" cy="14" r="3" />
+            </svg>
+          </span>
+        </div>
+      </div>
     </div>
     </div>
     </div>
@@ -771,16 +798,133 @@ function start() {
   gap: clamp(16px, 2.2vw, 32px);
   align-items: stretch;
 }
+/* ---- Cuộn giấy treo ---- */
+.scroll {
+  --rod-h: clamp(15px, 2.5vh, 24px);
+  --tail-h: calc(var(--rod-h) * 0.7 + 12px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  /* bùa đỏ được phép thò xuống lề cửa */
+  padding-bottom: calc(var(--rod-h) * 0.62);
+}
+.scroll-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  /* giấy nằm lọt dưới trục: kéo lên nửa trục */
+  margin: calc(var(--rod-h) * -0.5) calc(var(--rod-h) * 1.25) 0;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+}
+/* Trục gỗ tròn, hai đầu núm sơn đỏ viền vàng */
+.scroll-rod {
+  position: relative;
+  z-index: 2;
+  display: block;
+  height: var(--rod-h);
+  /* chừa 2 đầu cho núm, cả trục nằm gọn trong ô lưới */
+  margin: 0 calc(var(--rod-h) * 1.05);
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, rgba(255, 240, 200, 0.55), transparent 35%, rgba(0, 0, 0, 0.35) 85%),
+    repeating-linear-gradient(90deg, rgba(90, 55, 20, 0.12) 0 2px, transparent 2px 9px),
+    linear-gradient(90deg, #a87a43, #d4ab6c 30%, #c49758 70%, #9a6c38);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.4);
+}
+.scroll-rod::before,
+.scroll-rod::after {
+  content: '';
+  position: absolute;
+  top: -22%;
+  bottom: -22%;
+  width: calc(var(--rod-h) * 1.1);
+  border-radius: 2px 40% 40% 2px / 2px 50% 50% 2px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 38%, rgba(0, 0, 0, 0.45)),
+    linear-gradient(90deg, #f3d36e 0 14%, #9a6a1c 14% 18%, #b3241a 18% 58%, #f3d36e 58% 66%, #8e1b12 66%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+.scroll-rod::before {
+  left: calc(var(--rod-h) * -1.08);
+  transform: scaleX(-1);
+}
+.scroll-rod::after {
+  right: calc(var(--rod-h) * -1.08);
+}
+.scroll-rod.small {
+  height: calc(var(--rod-h) * 0.62);
+  margin: 0 calc(var(--rod-h) * -0.35);
+}
+.scroll-rod.small::before,
+.scroll-rod.small::after {
+  width: calc(var(--rod-h) * 0.75);
+}
+.scroll-rod.small::before {
+  left: calc(var(--rod-h) * -0.73);
+}
+.scroll-rod.small::after {
+  right: calc(var(--rod-h) * -0.73);
+}
+/* Trục dưới + bùa đỏ treo giữa: nằm ngay dưới mép giấy */
+.scroll-tail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - var(--rod-h) * 0.35);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.scroll-tail .scroll-rod {
+  align-self: stretch;
+}
+.scroll-charm {
+  width: calc(var(--rod-h) * 3.4);
+  margin-top: -3px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+  overflow: visible;
+}
+.charm-curl {
+  fill: none;
+  stroke: #c9962e;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.charm-knot {
+  fill: #b3241a;
+  stroke: #e9c45c;
+  stroke-width: 1.4;
+}
+.charm-bead {
+  fill: #e9c45c;
+  stroke: #8a5a14;
+  stroke-width: 1;
+}
 .panel {
   font-size: var(--fs);
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 0.6em;
-  padding: 1em 1.15em 1.15em;
-  background: rgba(253, 246, 230, 0.96);
-  border: 1px solid #d9c29a;
-  border-radius: 14px;
-  box-shadow: 0 10px 28px rgba(58, 36, 16, 0.12);
+  padding: calc(1em + var(--rod-h) * 0.5) 1.35em 1.25em;
+  /* giấy dó ngả vàng, mép tối dần như giấy cũ */
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(140, 95, 40, 0.22)),
+    radial-gradient(circle at 20% 30%, rgba(160, 120, 60, 0.07) 0 8%, transparent 9%),
+    radial-gradient(circle at 75% 70%, rgba(160, 120, 60, 0.06) 0 10%, transparent 11%),
+    linear-gradient(180deg, #f6ead0, #f1e2c2 50%, #ecd9b4);
+  /* mép trái/phải lởm chởm như giấy xé */
+  -webkit-mask:
+    linear-gradient(#000 0 0) center / calc(100% - 8px) 100% no-repeat,
+    radial-gradient(circle at 100% 50%, #000 3.4px, transparent 3.8px) left / 4px 9px repeat-y,
+    radial-gradient(circle at 0 50%, #000 3.4px, transparent 3.8px) right / 4px 7px repeat-y;
+  mask:
+    linear-gradient(#000 0 0) center / calc(100% - 8px) 100% no-repeat,
+    radial-gradient(circle at 100% 50%, #000 3.4px, transparent 3.8px) left / 4px 9px repeat-y,
+    radial-gradient(circle at 0 50%, #000 3.4px, transparent 3.8px) right / 4px 7px repeat-y;
   min-width: 0;
 }
 h2 {
@@ -1213,7 +1357,7 @@ button {
     min-height: 0;
     justify-content: center;
     gap: clamp(10px, 2.2vh, 24px);
-    --fs: clamp(11.5px, min(1.8vh, 1.15vw), 16px);
+    --fs: clamp(11.5px, min(1.72vh, 1.15vw), 16px);
   }
   .masthead {
     gap: clamp(3px, 0.8vh, 8px);
@@ -1248,10 +1392,10 @@ button {
     height: clamp(8px, 1.5vh, 13px);
   }
   .plaque-wrap {
-    padding-bottom: clamp(18px, 3.4vh, 32px);
+    padding-bottom: clamp(12px, 2.2vh, 24px);
   }
   .door {
-    padding-top: clamp(6px, 1.2vh, 12px);
+    padding-top: clamp(2px, 0.5vh, 6px);
     padding-bottom: clamp(6px, 1.2vh, 12px);
   }
   /* Cao theo nội dung thẻ cao hơn (thẻ còn lại giãn bằng), cả khối căn giữa màn hình */
@@ -1271,10 +1415,18 @@ button {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  .setup {
+  /* trục mảnh hơn để giấy đủ rộng trên điện thoại */
+  .scroll {
+    --rod-h: clamp(12px, 3.4vw, 16px);
+  }
+  .scroll-body {
+    margin-left: calc(var(--rod-h) * 0.9);
+    margin-right: calc(var(--rod-h) * 0.9);
+  }
+  .scroll-setup {
     order: 1;
   }
-  .rules {
+  .scroll-rules {
     order: 2;
   }
   .rule-list {
@@ -1417,23 +1569,47 @@ button {
     transform: rotateY(-32deg);
   }
 }
-.panel {
-  animation: panel-in 520ms ease-out both;
+.scroll {
+  --unroll-delay: 600ms;
 }
-.panel.rules {
-  animation-delay: 380ms;
+.scroll-setup {
+  --unroll-delay: 720ms;
 }
-.panel.setup {
-  animation-delay: 480ms;
+.scroll > .scroll-rod {
+  animation: rod-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1) calc(var(--unroll-delay) - 300ms) backwards;
 }
-@keyframes panel-in {
+@keyframes rod-in {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(-10px) scaleX(0.6);
+  }
+}
+.panel {
+  animation: unroll 900ms cubic-bezier(0.45, 0.05, 0.25, 1) var(--unroll-delay) backwards;
+}
+@keyframes unroll {
+  from {
+    clip-path: inset(0 0 100% 0);
   }
   to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.scroll-tail {
+  animation: tail-drop 1200ms cubic-bezier(0.45, 0.05, 0.25, 1) calc(var(--unroll-delay) - 300ms) backwards;
+}
+@keyframes tail-drop {
+  0%,
+  24.9% {
+    opacity: 0;
+    top: 0%;
+  }
+  25% {
     opacity: 1;
-    transform: none;
+    top: 0%;
+  }
+  to {
+    top: calc(100% - var(--rod-h) * 0.35);
   }
 }
 
@@ -1446,6 +1622,8 @@ button {
   .gleaf.left,
   .gleaf.right,
   .panel,
+  .scroll > .scroll-rod,
+  .scroll-tail,
   .tile-lock {
     animation: none;
   }
