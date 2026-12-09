@@ -21,7 +21,7 @@ const opposite = (c: Color): Color => (c === 'red' ? 'black' : 'red')
 
 <template>
   <div class="player-bar" :class="{ active }">
-    <span class="chip" :class="color" aria-hidden="true"></span>
+    <span class="chip" :class="color" aria-hidden="true">{{ LABELS[color].king }}</span>
     <span class="name">{{ name }}</span>
     <span v-if="active" class="turn">{{ thinking ? 'đang nghĩ' : 'tới lượt' }}<i v-if="thinking" class="dots"></i></span>
     <span class="captured" :aria-label="`Đã ăn ${captured.length} quân`">
@@ -31,35 +31,58 @@ const opposite = (c: Color): Color => (c === 'red' ? 'black' : 'red')
 </template>
 
 <style scoped>
+/* Biển gỗ nhỏ; bên đang tới lượt thì sẫm màu gỗ, viền vàng, phát sáng nhẹ */
 .player-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 28px;
-  padding: 2px 8px;
+  min-height: 40px;
+  padding: 4px 10px;
   box-sizing: border-box;
   border-radius: 8px;
-  border: 1px solid transparent;
-  transition: background-color 150ms, border-color 150ms;
+  background: linear-gradient(180deg, #f8eed6, #eddcb8);
+  border: 1px solid #d3b98a;
+  color: #4a2a10;
+  transition:
+    background-color 200ms,
+    border-color 200ms,
+    box-shadow 200ms,
+    color 200ms;
 }
 .player-bar.active {
-  background: #fdf6e6;
-  border-color: #d9c29a;
+  background:
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 8px),
+    linear-gradient(180deg, #7a4f26, #4e2f13);
+  border-color: #e3bf62;
+  color: #fdf3dc;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 230, 180, 0.3),
+    0 0 0 2px rgba(227, 191, 98, 0.35),
+    0 4px 10px rgba(60, 30, 10, 0.25);
 }
 .chip {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
   flex: none;
-  border: 2px solid #fdf3dc;
-  box-shadow: 0 0 0 1px #6b4a26;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 700;
+  background: radial-gradient(circle at 40% 35%, #fffaf0, #f6e7c6 70%, #e3cd9f);
+  border: 1.5px solid #a8812f;
+  box-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 2px #f6e7c6,
+    inset 0 0 0 3px currentColor;
+  font-family: 'KaiTi', 'STKaiti', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
 }
 .chip.red {
-  background: #c62828;
+  color: #b71c1c;
 }
 .chip.black {
-  background: #1a1a1a;
+  color: #1a1a1a;
 }
 .name {
   font-weight: 600;
@@ -67,7 +90,8 @@ const opposite = (c: Color): Color => (c === 'red' ? 'black' : 'red')
 }
 .turn {
   font-size: 0.78rem;
-  color: #1565c0;
+  font-weight: 600;
+  color: #f3cf6b;
   white-space: nowrap;
 }
 .dots::after {

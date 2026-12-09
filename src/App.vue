@@ -447,7 +447,7 @@ function onLoadFen(fen: string) {
 </script>
 
 <template>
-  <main class="app" :class="{ 'lobby-mode': screen === 'lobby' }">
+  <main class="app" :class="screen === 'lobby' ? 'lobby-mode' : 'game-mode'">
     <LobbyView
       v-if="screen === 'lobby'"
       :opponent="opponent"
@@ -459,27 +459,30 @@ function onLoadFen(fen: string) {
     />
 
     <header v-if="screen === 'game'" class="game-header">
-      <button type="button" class="back" @click="backToLobby">← Sảnh</button>
-      <h1>Cờ Tướng</h1>
+      <button type="button" class="back" @click="backToLobby"><span aria-hidden="true">←</span> Sảnh</button>
+      <div class="mini-plaque"><h1>Cờ Tướng</h1></div>
       <span class="mode">{{ modeLabel }}</span>
     </header>
 
+    <!-- Màn rộng: bàn cờ bên trái, cột bên phải gồm người chơi trên, trạng thái, lịch sử, người chơi dưới, nút.
+         Màn hẹp: xếp dọc, lịch sử xuống cuối. -->
     <div v-if="screen === 'game'" class="layout">
-      <div class="play">
-        <div class="status" :class="{ over: isOver, thinking }" role="status">
-          <span>{{ statusText }}</span>
-          <span v-if="!isOver && inCheck" class="check-badge">Chiếu!</span>
-        </div>
+      <div class="status" :class="{ over: isOver, thinking }" role="status">
+        <span>{{ statusText }}</span>
+        <span v-if="!isOver && inCheck" class="check-badge">Chiếu!</span>
+      </div>
 
-        <PlayerBar
-          :name="barName(topColor)"
-          :color="topColor"
-          :active="!isOver && position.turn === topColor"
-          :thinking="thinking && topColor === aiColor"
-          :captured="capturedBy(game, topColor)"
-        />
+      <PlayerBar
+        class="bar-top"
+        :name="barName(topColor)"
+        :color="topColor"
+        :active="!isOver && position.turn === topColor"
+        :thinking="thinking && topColor === aiColor"
+        :captured="capturedBy(game, topColor)"
+      />
 
-        <div class="board-wrap" :class="{ locked: thinking }">
+      <div class="board-wrap" :class="{ locked: thinking }">
+        <div class="board-frame">
           <BoardView
             :board="position.board"
             :selected="selected"
@@ -490,19 +493,22 @@ function onLoadFen(fen: string) {
             @square-click="onSquareClick"
           />
         </div>
+      </div>
 
-        <PlayerBar
-          :name="barName(bottomColor)"
-          :color="bottomColor"
-          :active="!isOver && position.turn === bottomColor"
-          :thinking="thinking && bottomColor === aiColor && vsAI"
-          :captured="capturedBy(game, bottomColor)"
-        />
+      <PlayerBar
+        class="bar-bottom"
+        :name="barName(bottomColor)"
+        :color="bottomColor"
+        :active="!isOver && position.turn === bottomColor"
+        :thinking="thinking && bottomColor === aiColor && vsAI"
+        :captured="capturedBy(game, bottomColor)"
+      />
 
-        <div class="controls">
-          <button type="button" @click="requestNewGame">Ván mới</button>
-        </div>
+      <div class="controls">
+        <button type="button" class="new-game" @click="requestNewGame">Ván mới</button>
+      </div>
 
+      <div class="notes">
         <p v-if="engineError" class="error">
           {{ engineError }}
           <button v-if="fairyFailed" type="button" class="link-button" @click="opponent = 4">Chuyển sang cấp 4</button>
@@ -594,6 +600,29 @@ body {
     min-height: 100dvh;
   }
 }
+/* ---- Màn chơi: cùng nền và chất liệu với sảnh (gỗ sơn mài đỏ, viền vàng, giấy dó) ---- */
+.app.game-mode {
+  /* Bàn cờ co theo chiều cao màn hình để cả màn chơi vừa một trang trên desktop */
+  --board-w: max(340px, min(600px, calc((100vh - 118px) * 0.838), calc(100vw - 330px)));
+  --side-w: 270px;
+  --layout-w: calc(var(--board-w) + var(--side-w) + 18px);
+  --gold: #e3bf62;
+  --gold-dark: #a8812f;
+  --lacquer: #7d1712;
+  isolation: isolate;
+}
+.app.game-mode::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(255, 248, 230, 0.85), rgba(243, 234, 216, 0) 65%),
+    repeating-linear-gradient(0deg, rgba(91, 58, 26, 0.07) 0 1px, transparent 1px 56px),
+    repeating-linear-gradient(90deg, rgba(91, 58, 26, 0.07) 0 1px, transparent 1px 56px),
+    linear-gradient(160deg, #f6ecd6, #ecdcbc);
+}
 /* Vào ván sau khi sảnh mờ đi: bàn cờ hiện dần lên */
 .game-header,
 .layout {
@@ -611,106 +640,164 @@ body {
     animation: none;
   }
 }
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 460px) 230px;
-  gap: 12px;
-  width: 100%;
-  max-width: 710px;
-  align-items: start;
-}
-.play {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.board-wrap {
-  width: 100%;
-}
-.history {
-  /* Cao bằng khoảng bàn cờ trên màn hình rộng */
-  height: min(540px, 78vh);
-  margin-top: 32px;
-}
-/* Màn hình hẹp (điện thoại, tablet dọc): lịch sử nước đi xuống dưới bàn cờ */
-@media (max-width: 720px) {
-  .app {
-    padding: 8px 6px;
-    gap: 6px;
-  }
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 460px;
-  }
-  .history {
-    height: 180px;
-    margin-top: 0;
-  }
-  h1 {
-    font-size: 1.2rem;
-  }
-  .game-header {
-    max-width: 460px;
-  }
-  .game-header h1 {
-    font-size: 1.05rem;
-  }
-  .game-header .mode {
-    font-size: 0.8rem;
-  }
-  .status {
-    min-height: 24px;
-    font-size: 0.95rem;
-  }
-}
 h1 {
   margin: 0;
-  font-size: 1.5rem;
-  letter-spacing: 0.02em;
 }
+
+/* Đầu trang: nút về sảnh (gỗ) · hoành phi nhỏ · thẻ chế độ */
 .game-header {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 8px;
   width: 100%;
-  max-width: 710px;
-}
-.game-header h1 {
-  font-size: 1.25rem;
+  max-width: var(--layout-w);
 }
 .game-header .back {
   justify-self: start;
   font: inherit;
-  min-height: 32px;
-  padding: 3px 10px;
-  border: 1px solid #8a6a43;
+  font-weight: 600;
+  min-height: 34px;
+  padding: 3px 12px;
+  border: 1px solid var(--gold-dark);
   border-radius: 8px;
-  background: #fdf3dc;
-  color: inherit;
+  background:
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 8px),
+    linear-gradient(180deg, #8a5a2b, #5b3a1a);
+  color: #fdf3dc;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 230, 180, 0.35),
+    0 2px 0 #3a230e;
   cursor: pointer;
+}
+.game-header .back:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.35);
+}
+.mini-plaque {
+  padding: 2px 22px 5px;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 9px),
+    radial-gradient(ellipse at 50% 30%, #a3241b, var(--lacquer) 55%, #560d09);
+  border: 2px solid var(--gold);
+  box-shadow:
+    inset 0 0 0 2px #5a0e0a,
+    inset 0 0 0 3px var(--gold-dark),
+    0 0 0 2px #6b3f17,
+    0 4px 10px rgba(60, 20, 10, 0.3);
+}
+.mini-plaque h1 {
+  font-family: 'Pattaya', 'KaiTi', 'STKaiti', serif;
+  font-weight: 400;
+  font-size: 1.75rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #fff6c9 0%, #f3cf6b 45%, #c99232 75%, #f0cd70 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1.5px 0 #3d0905);
 }
 .game-header .mode {
   justify-self: end;
-  font-size: 0.9rem;
-  opacity: 0.75;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: #f6e7c6;
+  border: 1px solid #c9a46a;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #5b3a1a;
   text-align: right;
 }
+
+/* Lưới màn chơi */
+.layout {
+  display: grid;
+  grid-template-columns: var(--board-w) var(--side-w);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas:
+    'board top'
+    'board status'
+    'board history'
+    'board bottom'
+    'board controls'
+    'board notes';
+  column-gap: 18px;
+  row-gap: 8px;
+  width: 100%;
+  max-width: var(--layout-w);
+}
+.status {
+  grid-area: status;
+}
+.bar-top {
+  grid-area: top;
+}
+.bar-bottom {
+  grid-area: bottom;
+}
+.controls {
+  grid-area: controls;
+}
+.notes {
+  grid-area: notes;
+}
+.history {
+  grid-area: history;
+  min-height: 0;
+}
+.board-wrap {
+  grid-area: board;
+  position: relative;
+  align-self: start;
+  min-width: 0;
+}
+.board-wrap.locked {
+  cursor: progress;
+}
+.board-wrap.locked .cell {
+  cursor: progress;
+}
+/* Khung bàn cờ: gỗ sơn mài đỏ, chỉ vàng kép, khung nâu ngoài cùng như hoành phi ở sảnh */
+.board-frame {
+  padding: 10px;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 9px),
+    radial-gradient(ellipse at 50% 30%, #a3241b, var(--lacquer) 60%, #560d09);
+  box-shadow:
+    inset 0 0 0 2px var(--gold),
+    inset 0 0 0 4px #5a0e0a,
+    inset 0 0 0 5px var(--gold-dark),
+    0 0 0 3px #6b3f17,
+    0 0 0 4px var(--gold-dark),
+    0 14px 28px rgba(60, 20, 10, 0.35);
+}
+
+/* Dải trạng thái: giấy dó, chữ đậm */
 .status {
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
-  min-height: 26px;
+  min-height: 34px;
+  padding: 4px 12px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fbf3df, #f1e2c2);
+  border: 1px solid #d9c29a;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
+  color: #4a2a10;
+  text-align: center;
 }
 .status.over {
   color: #8a1c1c;
 }
 .status.thinking {
-  color: #1565c0;
+  color: #1d4f91;
 }
 .check-badge {
   background: #c62828;
@@ -724,49 +811,104 @@ h1 {
     transform: scale(1.15);
   }
 }
-.board-wrap.locked {
-  cursor: progress;
-}
-.board-wrap.locked .cell {
-  cursor: progress;
-}
+
+/* Nút "Ván mới": sơn đỏ viền vàng */
 .controls {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  align-items: center;
   gap: 8px;
 }
-.controls button {
+.controls .new-game {
+  flex: 1;
   font: inherit;
-  min-height: 36px;
-  min-width: 56px;
-  padding: 4px 12px;
-  border: 1px solid #8a6a43;
-  border-radius: 6px;
-  background: #fdf3dc;
-  color: inherit;
+  min-height: 42px;
+  padding: 4px 16px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #c8382b, #8e1b12);
+  color: #fff3d6;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 0 0 1.5px var(--gold),
+    inset 0 2px 0 rgba(255, 220, 180, 0.35),
+    0 3px 0 #5a0e0a,
+    0 6px 14px rgba(120, 20, 10, 0.3);
   cursor: pointer;
+  transition:
+    transform 100ms,
+    box-shadow 100ms,
+    filter 120ms;
 }
-/* Màn hình cảm ứng: giữ nút đủ to để chạm */
-@media (pointer: coarse) {
-  .controls button {
-    min-height: 40px;
-  }
+.controls .new-game:hover {
+  filter: brightness(1.08);
 }
-.controls button:disabled {
-  opacity: 0.5;
-  cursor: default;
+.controls .new-game:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 0 0 1.5px var(--gold),
+    0 1px 0 #5a0e0a;
+}
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 .info {
   margin: 0;
-  font-size: 0.9rem;
-  opacity: 0.8;
+  font-size: 0.85rem;
+  opacity: 0.75;
   text-align: center;
 }
 .error {
   margin: 0;
   color: #b71c1c;
+}
+
+/* Màn hẹp (điện thoại, tablet dọc): xếp dọc, lịch sử nước đi xuống cuối */
+@media (max-width: 720px) {
+  .app {
+    padding: 8px 6px;
+    gap: 6px;
+  }
+  .app.game-mode {
+    --layout-w: 460px;
+  }
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: 'status' 'top' 'board' 'bottom' 'controls' 'notes' 'history';
+    row-gap: 6px;
+  }
+  .board-frame {
+    padding: 6px;
+    border-radius: 9px;
+  }
+  .history {
+    height: 200px;
+  }
+  .controls .new-game {
+    flex: none;
+    min-width: 180px;
+  }
+  .mini-plaque {
+    padding: 1px 14px 3px;
+  }
+  .mini-plaque h1 {
+    font-size: 1.35rem;
+  }
+  .game-header .mode {
+    font-size: 0.78rem;
+    padding: 2px 7px;
+  }
+  .game-header .back {
+    padding: 3px 9px;
+  }
+  .status {
+    min-height: 30px;
+    font-size: 0.95rem;
+  }
 }
 .link-button {
   font: inherit;
