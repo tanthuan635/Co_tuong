@@ -7,6 +7,8 @@ import { LEVELS } from '../engine/levels'
 import ConfirmDialog from './ConfirmDialog.vue'
 import IosInstallArt from './IosInstallArt.vue'
 import TransferDialog from './TransferDialog.vue'
+import { sfxClick } from '../audio/sfx'
+import SoundControls from './SoundControls.vue'
 import type { ProgressData } from '../progressCode'
 import { installVisible, requestInstall, snoozeInstall } from '../pwa/install'
 
@@ -118,6 +120,11 @@ function installLater() {
 
 /** Còn ván dở thì hỏi ngay tại sảnh; Huỷ là ở lại sảnh, không có gì thay đổi. */
 const confirmOpen = ref(false)
+/** Tiếng "tách" rất nhẹ khi bấm nút trên sảnh. */
+function onLobbyClick(e: MouseEvent) {
+  if ((e.target as HTMLElement | null)?.closest('button')) sfxClick()
+}
+
 function start() {
   if (props.savedGame) confirmOpen.value = true
   else startNow()
@@ -133,7 +140,7 @@ function continueGame() {
 </script>
 
 <template>
-  <section class="lobby" :class="{ leaving }" :aria-busy="leaving" aria-labelledby="lobby-title">
+  <section class="lobby" :class="{ leaving }" @click.capture="onLobbyClick" :aria-busy="leaving" aria-labelledby="lobby-title">
     <div class="decor" aria-hidden="true">
       <span
         v-for="(d, i) in DECOR"
@@ -407,6 +414,8 @@ function continueGame() {
 
         <!-- Cài như app: Chrome/Edge/Android mở hộp cài của trình duyệt, iOS mở hướng dẫn -->
         <div class="tools-row">
+          <!-- Điện thoại / tablet dọc: nút âm thanh (màn rộng thì nằm ở chân trang) -->
+          <SoundControls class="sound-lobby" />
           <template v-if="installVisible">
           <button type="button" class="tool-chip" @click="onInstall">
             <svg class="install-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -1709,6 +1718,15 @@ button {
   }
   .install-later {
     min-height: 2.2em;
+  }
+}
+
+.sound-lobby {
+  display: none !important;
+}
+@media (max-width: 720px), (orientation: portrait) and (max-width: 1100px) {
+  .sound-lobby {
+    display: inline-flex !important;
   }
 }
 

@@ -16,7 +16,11 @@ const props = withDefaults(
   }>(),
   { selected: null, targets: () => [], lastMove: null, checkSquare: null, flipped: false },
 )
-const emit = defineEmits<{ squareClick: [sq: Square] }>()
+const emit = defineEmits<{
+  squareClick: [sq: Square]
+  /** Một nước đi thật vừa bắt đầu trượt (không phát khi load FEN, ván mới, vào lại ván). */
+  moveAnimated: [info: { capture: boolean; check: boolean }]
+}>()
 
 const CELL = 60
 const PAD = 40
@@ -143,6 +147,7 @@ watch(
       next[fromIdx] = null
       ids.value = next
       moveSerial.value++
+      emit('moveAnimated', { capture: !!victim, check: !!props.checkSquare })
       if (props.checkSquare) {
         const key = moveSerial.value
         checkStamp.value = key

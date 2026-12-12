@@ -9,6 +9,7 @@ import LobbyView from './components/LobbyView.vue'
 import MoveList from './components/MoveList.vue'
 import MoveStrip from './components/MoveStrip.vue'
 import UpdateToast from './components/UpdateToast.vue'
+import SoundControls from './components/SoundControls.vue'
 import { moveToUci, toFen, uciToMove } from './core/fen'
 import { capturedBy, createGame, currentPosition, gameResult, lastMove, playMove, type Game } from './core/game'
 import { movesToVietnamese } from './core/notation'
@@ -19,6 +20,7 @@ import { MinimaxEngine } from './engine/minimax/MinimaxEngine'
 import { NO_MOVE, type Engine, type SearchInfo } from './engine/types'
 import { MAX_LEVEL, clampLevel, isQualifyingWin, loadProgress, outcomeOfWin, saveProgress } from './progress'
 import { applyImport, type ProgressData } from './progressCode'
+import { sfxCapture, sfxCheck, sfxDraw, sfxLose, sfxMove, sfxUnlock, sfxWin } from './audio/sfx'
 import { clearSavedGame, loadSavedGame, loadSettings, saveGame, saveSettings } from './settings'
 
 // Ván dở lần trước (nếu có) được khôi phục để "Tiếp tục" từ sảnh
@@ -117,6 +119,37 @@ function onImportProgress(data: ProgressData) {
   if (next.playerColor !== 'random') playerColor.value = next.playerColor
 }
 
+// ---- Âm thanh ----
+
+/** Thời gian quân trượt (khớp transition 200 ms trong BoardView); giảm chuyển động thì phát ngay. */
+const slideSeconds = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 0.19)
+/** Số nửa nước của nước cuối cùng có phát tiếng: hết ván do chính nước này thì mới phát nhạc kết thúc. */
+let lastSoundPly = -1
+function onMoveAnimated(info: { capture: boolean; check: boolean }) {
+  lastSoundPly = game.value.moves.length
+  const d = slideSeconds()
+  if (info.capture) sfxCapture(d)
+  else sfxMove(d)
+  if (info.check) sfxCheck(d + 0.12)
+}
+/** Nhạc kết thúc theo kết quả; mở khoá cấp mới thì thêm tiếng leng keng. */
+function playOutcome(tone: 'win' | 'lose' | 'neutral', decisive: boolean, unlocked: boolean, delay: number) {
+  if (tone === 'win' || (tone === 'neutral' && decisive)) sfxWin(delay)
+  else if (tone === 'lose') sfxLose(delay)
+  else sfxDraw(delay)
+  if (unlocked) sfxUnlock(delay + 1.0)
+}
+watch(isOver, (over) => {
+  // Chỉ khi ván vừa kết thúc bằng một nước đi thật (không phải load FEN / vào lại ván)
+  if (!over || game.value.moves.length !== lastSoundPly) return
+  playOutcome(
+    gameOverText.value.tone,
+    result.value.status !== 'draw',
+    !!unlockedNow.value || championWin.value,
+    slideSeconds() + 0.45,
+  )
+})
+
 function setUnlocked(level: number) {
   maxUnlocked.value = level
   saveProgress({ maxUnlockedLevel: level })
@@ -144,6 +177,7 @@ const dialogPreview = ref<DialogState | null>(null)
 
 function previewDialog(kind: 'unlock' | 'champion' | 'lose' | 'draw') {
   const next = Math.min(MAX_LEVEL, Math.max(2, maxUnlocked.value + 1))
+  playOutcome(kind === 'lose' ? 'lose' : kind === 'draw' ? 'neutral' : 'win', false, kind === 'unlock' || kind === 'champion', 0.05)
   if (kind === 'lose' || kind === 'draw') {
     dialogPreview.value =
       kind === 'lose'
@@ -510,6 +544,7 @@ function onLoadFen(fen: string) {
             :check-square="checkSquare"
             :flipped="playerColor === 'black'"
             @square-click="onSquareClick"
+            @move-animated="onMoveAnimated"
           />
         </div>
       </div>
@@ -535,6 +570,7 @@ function onLoadFen(fen: string) {
       </div>
 
       <div class="notes">
+        <div class="notes-text">
         <p v-if="engineLoading" class="loading" aria-hidden="true">Đang tải engine... {{ loadingSeconds }}s</p>
         <p v-if="engineError" class="error">
           {{ engineError }}
@@ -547,6 +583,9 @@ function onLoadFen(fen: string) {
             {{ (lastInfo.timeMs / 1000).toFixed(2) }}s
           </template>
         </p>
+        </div>
+        <!-- Điện thoại / tablet dọc: nút âm thanh cạnh dòng "Nước thứ" -->
+        <SoundControls class="sound-inline" align="right" />
       </div>
 
       <MoveList
@@ -591,6 +630,9 @@ function onLoadFen(fen: string) {
       @cancel="confirmState = null"
     />
 
+    <!-- Màn rộng: nút âm thanh ở đầu dòng chân trang (không làm trang cao thêm) -->
+    <div class="footer-bar">
+    <SoundControls class="sound-footer" />
     <footer class="credits">
       Phát hành theo giấy phép GPL-3.0. Cấp 5 dùng engine
       <a href="https://github.com/fairy-stockfish/Fairy-Stockfish" target="_blank" rel="noopener">Fairy-Stockfish</a>
@@ -599,6 +641,7 @@ function onLoadFen(fen: string) {
       <a href="/engine/Copying.txt" target="_blank">giấy phép</a>,
       <a href="/engine/AUTHORS" target="_blank">tác giả</a>).
     </footer>
+    </div>
   </main>
 </template>
 
@@ -876,8 +919,44 @@ h1 {
 }
 .notes {
   display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notes-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   flex-direction: column;
   gap: 4px;
+}
+/* Chân trang: nút âm thanh nằm tuyệt đối bên trái, dòng giấy phép vẫn ở giữa */
+.footer-bar {
+  position: relative;
+  width: 100%;
+  max-width: 1340px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.app.game-mode .footer-bar {
+  max-width: var(--layout-w);
+}
+.sound-footer {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.sound-inline {
+  display: none !important;
+}
+@media (max-width: 720px), (orientation: portrait) and (max-width: 1100px) {
+  .sound-footer {
+    display: none !important;
+  }
+  .notes .sound-inline {
+    display: inline-flex !important;
+  }
 }
 .info {
   margin: 0;
