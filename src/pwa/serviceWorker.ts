@@ -23,6 +23,9 @@ export function registerServiceWorker(): void {
 
   window.addEventListener('load', async () => {
     try {
+      // Trang chưa có service worker điều khiển => lần cài này là lần đầu, không phải bản cập nhật.
+      // (WebKit báo 'installed' sau khi clients.claim() đã gán controller, nên không dựa vào controller được.)
+      let firstInstall = !navigator.serviceWorker.controller
       const reg = await navigator.serviceWorker.register('/sw.js')
       // Đã có bản mới chờ sẵn từ lần trước
       if (reg.waiting && navigator.serviceWorker.controller) markWaiting(reg.waiting)
@@ -31,7 +34,12 @@ export function registerServiceWorker(): void {
         if (!worker) return
         worker.addEventListener('statechange', () => {
           // "installed" khi đang có controller = bản cập nhật (không phải lần cài đầu)
-          if (worker.state === 'installed' && navigator.serviceWorker.controller) markWaiting(reg.waiting ?? worker)
+          if (worker.state !== 'installed') return
+          if (firstInstall) {
+            firstInstall = false
+            return
+          }
+          if (navigator.serviceWorker.controller) markWaiting(reg.waiting ?? worker)
         })
       })
       // Kiểm tra bản mới khi quay lại tab và định kỳ 30 phút
