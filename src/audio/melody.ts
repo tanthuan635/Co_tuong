@@ -107,3 +107,97 @@ export function generateMelody(seed: number, phrases: number, params: Partial<Me
   }
   return out
 }
+
+// ---- Bè sáo phía sau (hàm thuần, có test) ----
+//
+// Bè là những nốt ngân dài, thường thấp hơn giai điệu 2–3 bậc ngũ cung (quãng 3–4, luôn êm vì cùng thang),
+// đổi nốt mỗi `holdBeats` phách, đi liền mạch (mỗi lần đổi không quá 2 bậc) và không trùng nốt với
+// giai điệu lúc vào. Trong quãng nghỉ giữa các câu, thỉnh thoảng sáo "đáp" lại bằng nốt kết của câu.
+
+export interface HarmonyEvent {
+  /** Phách bắt đầu, tính từ đầu đoạn giai điệu. */
+  startBeat: number
+  degree: number
+  beats: number
+  /** Nốt đáp trong quãng nghỉ (nhỏ hơn một chút). */
+  echo?: boolean
+}
+
+export interface HarmonyParams {
+  /** Độ dài mỗi nốt bè (phách). */
+  holdBeats: number
+  /** Xác suất sáo đáp lại trong quãng nghỉ. */
+  echoChance: number
+}
+
+export const DEFAULT_HARMONY: HarmonyParams = { holdBeats: 2, echoChance: 0.5 }
+
+/** Nốt giai điệu đang vang ở phách `beat` (null nếu đang nghỉ). */
+function melodyAt(timeline: { start: number; end: number; degree: number | null }[], beat: number): number | null {
+  for (const t of timeline) if (beat >= t.start && beat < t.end) return t.degree
+  return null
+}
+
+export function generateHarmony(melody: MelodyEvent[], seed: number, params: Partial<HarmonyParams> = {}): HarmonyEvent[] {
+  const p = { ...DEFAULT_HARMONY, ...params }
+  const rnd = mulberry32(seed ^ 0x5f3759df)
+  // Dựng dòng thời gian của giai điệu
+  const timeline: { start: number; end: number; degree: number | null }[] = []
+  let beat = 0
+  for (const ev of melody) {
+    timeline.push({ start: beat, end: beat + ev.beats, degree: ev.kind === 'note' ? ev.degree : null })
+    beat += ev.beats
+  }
+  const out: HarmonyEvent[] = []
+  let prev: number | null = null
+  let lastNote: number | null = null
+
+  for (const seg of timeline) {
+    if (seg.degree === null) {
+      // Quãng nghỉ: đôi khi sáo đáp bằng nốt kết câu (hạ một quãng tám nếu được cho ấm)
+      if (lastNote !== null && seg.end - seg.start >= 2 && rnd() < p.echoChance) {
+        const deg = lastNote >= 5 ? lastNote - 5 : lastNote
+        out.push({ startBeat: seg.start + 0.5, degree: deg, beats: seg.end - seg.start - 0.5, echo: true })
+        prev = deg
+      }
+      continue
+    }
+    lastNote = seg.degree
+  }
+
+  // Bè chính: đi theo từng câu, đổi nốt mỗi holdBeats phách
+  const phrases: { start: number; end: number }[] = []
+  let cur: { start: number; end: number } | null = null
+  for (const seg of timeline) {
+    if (seg.degree !== null) {
+      if (!cur) cur = { start: seg.start, end: seg.end }
+      else cur.end = seg.end
+    } else if (cur) {
+      phrases.push(cur)
+      cur = null
+    }
+  }
+  if (cur) phrases.push(cur)
+
+  prev = null
+  for (const ph of phrases) {
+    for (let b = ph.start; b < ph.end; b += p.holdBeats) {
+      const mel = melodyAt(timeline, b)
+      if (mel === null) continue
+      const len = Math.min(p.holdBeats, ph.end - b)
+      if (len < 1) continue
+      // Ứng viên: dưới giai điệu 2 hoặc 3 bậc; sát đáy thì lên trên 2–3 bậc
+      let candidates = [mel - 2, mel - 3].filter((d) => d >= 0)
+      if (!candidates.length) candidates = [mel + 2, mel + 3].filter((d) => d < DEGREES)
+      // Liền mạch: ưu tiên ứng viên gần nốt bè trước (không nhảy quá 2 bậc nếu tránh được)
+      if (prev !== null) {
+        const smooth = candidates.filter((d) => Math.abs(d - prev!) <= 2)
+        if (smooth.length) candidates = smooth
+      }
+      const pick = candidates[Math.floor(rnd() * candidates.length)]!
+      out.push({ startBeat: b, degree: pick, beats: len })
+      prev = pick
+    }
+  }
+  return out.sort((a, b) => a.startBeat - b.startBeat)
+}

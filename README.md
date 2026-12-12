@@ -20,7 +20,7 @@ Web game cờ tướng chơi với máy, chạy hoàn toàn trên trình duyệt
 - Giao diện co giãn tới điện thoại 360 px; nhớ cấp độ và màu quân đã chọn.
 - **Mở khoá cấp độ:** người mới chỉ chơi được cấp 1; thắng máy ở cấp cao nhất đã mở thì mở cấp kế tiếp (thắng cấp 5 khi đã mở hết thì có lời chúc mừng riêng). Chỉ tính ván đánh với máy bắt đầu từ thế cờ ban đầu. Tiến độ lưu trong trình duyệt (localStorage), không cần tài khoản.
 - Sảnh game: chọn chế độ, cấp độ, màu quân; ván dở được tự lưu để chơi tiếp.
-- **Âm thanh tự sinh** (không dùng file): tiếng quân gỗ, ăn quân, chiêng khi chiếu, nhạc thắng/thua/hoà, leng keng mở khoá; nhạc nền đàn tranh ngũ cung (mặc định tắt). Xem mục [Âm thanh](#âm-thanh).
+- **Âm thanh tự sinh** (không dùng file): tiếng quân gỗ, ăn quân, chiêng khi chiếu, nhạc thắng/thua/hoà, leng keng mở khoá; nhạc nền đàn tranh ngũ cung có sáo thổi bè (mặc định tắt). Xem mục [Âm thanh](#âm-thanh).
 - **Chuyển tiến độ sang máy khác** bằng mã ngắn dạng `CT-XXXX-XXXX` (không cần tài khoản hay máy chủ). Xem mục [Mã tiến độ](#mã-tiến-độ).
 - **Cài như app (PWA), chơi được khi không có mạng**, kể cả cấp 5. Xem mục [PWA và chơi offline](#pwa-và-chơi-offline).
 
@@ -74,7 +74,7 @@ src/
 
 ## Kiểm thử và đo đạc
 
-`npm run test:run` chạy 230 test (luật, FEN, ký hiệu, engine, mở khoá cấp độ, PWA, mã tiến độ, âm thanh).
+`npm run test:run` chạy 235 test (luật, FEN, ký hiệu, engine, mở khoá cấp độ, PWA, mã tiến độ, âm thanh).
 
 **Perft** từ thế ban đầu (số thế cờ ở độ sâu n):
 
@@ -129,7 +129,7 @@ Mọi âm thanh đều tự sinh bằng Web Audio API, không có file âm thanh
 - **Hiệu ứng** (`sfx.ts`): đi quân là tiếng "cạch" gỗ (nhiễu qua lọc bandpass + tiếng thịch trầm, cao độ lệch ngẫu nhiên mỗi lần); ăn quân là hai lớp va mạnh hơn; chiếu tướng là chiêng nhỏ (họa âm không điều hoà); thắng là chuỗi nốt ngũ cung đi lên, thua là nốt trầm đi xuống, hoà là hai nốt quãng năm; mở khoá cấp mới thêm tiếng leng keng; bấm nút ở sảnh có tiếng "tách" rất nhẹ. Các tiếng đều có đỉnh trong khoảng -6 đến -8,5 dBFS (đã đo), qua một bộ nén nhẹ nên không chói.
 - **Đúng lúc:** tiếng đi quân phát khi quân trượt tới ô (sau 190 ms, khớp hiệu ứng trượt 200 ms; bật "giảm chuyển động" thì phát ngay). Máy đi cũng có tiếng. Load FEN, ván mới hay vào lại ván dở thì im.
 - **Chính sách autoplay:** một AudioContext dùng chung, chỉ tạo và resume sau thao tác đầu tiên của người chơi (iOS Safari cũng mở được). Trình duyệt không có Web Audio thì im lặng, không lỗi.
-- **Nhạc nền** (`music.ts`, `melody.ts`, `pluck.ts`): tiếng gảy kiểu đàn tranh bằng Karplus-Strong (dựng sẵn AudioBuffer cho từng nốt), thang ngũ cung C D E G A trong 2 quãng tám. Giai điệu sinh ngẫu nhiên có seed: chủ yếu đi bậc liền kề, đôi khi nhảy quãng, câu 4–8 nốt kết ở C hoặc G rồi nghỉ, thỉnh thoảng có nốt luyến; không nốt nào lặp quá 3 lần liền (hàm thuần, có test). Nền là drone nốt C trầm rất nhỏ, reverb tự sinh (ConvolverNode). Mặc định tắt, bật/tắt có fade 1,5 giây, tự dừng khi tab bị ẩn.
+- **Nhạc nền** (`music.ts`, `melody.ts`, `pluck.ts`): tiếng gảy kiểu đàn tranh bằng Karplus-Strong (dựng sẵn AudioBuffer cho từng nốt), thang ngũ cung C D E G A trong 2 quãng tám. Giai điệu sinh ngẫu nhiên có seed: chủ yếu đi bậc liền kề, đôi khi nhảy quãng, câu 4–8 nốt kết ở C hoặc G rồi nghỉ, thỉnh thoảng có nốt luyến; không nốt nào lặp quá 3 lần liền (hàm thuần, có test). Phía sau có **sáo trúc thổi bè**: nốt ngân dài thấp hơn giai điệu 2–3 bậc ngũ cung, đổi nốt mỗi 2 phách, đi liền mạch, không trùng nốt với đàn tranh; trong quãng nghỉ giữa các câu, sáo thỉnh thoảng "đáp" lại bằng nốt kết câu (hàm thuần `generateHarmony`, có test). Tiếng sáo: sóng sin + chút tam giác, có hơi thổi, vibrato vào muộn, vang nhiều hơn đàn tranh để nằm phía sau. Nền là drone nốt C trầm rất nhỏ, reverb tự sinh (ConvolverNode). Ở âm lượng nhạc mặc định, nhạc nền có đỉnh khoảng -15 dBFS, nhỏ hơn hiệu ứng 7–8 dB. Mặc định tắt, bật/tắt có fade 1,5 giây, tự dừng khi tab bị ẩn.
 - **Cài đặt:** nút gỗ [loa] bật/tắt hiệu ứng, [♪] bật/tắt nhạc, [thanh trượt] mở bảng âm lượng. Màn rộng: ở đầu dòng chân trang; điện thoại/tablet dọc: dưới nút Chơi ngay ở sảnh và cạnh dòng "Nước thứ" khi chơi. Lưu ở key `co-tuong:audio:v1`. Mã chuyển tiến độ không chứa cài đặt âm thanh.
 
 **Chỉnh nhạc nền** trong `MUSIC_PARAMS` (`src/audio/music.ts`):
@@ -144,6 +144,10 @@ Mọi âm thanh đều tự sinh bằng Web Audio API, không có file âm thanh
 | `droneLevel` | 0,05 | Âm lượng drone C trầm |
 | `musicGain` | 0,55 | Nhạc nhỏ hơn hiệu ứng bao nhiêu |
 | `fadeSeconds` | 1,5 | Thời gian fade khi bật/tắt |
+| `fluteLevel` | 0,2 | Âm lượng sáo so với đàn tranh |
+| `fluteReverb` | 0,55 | Độ vang của sáo (càng cao càng lùi về sau) |
+| `harmony.holdBeats` | 2 | Mỗi nốt bè dài bao nhiêu phách |
+| `harmony.echoChance` | 0,5 | Xác suất sáo đáp trong quãng nghỉ |
 
 Thêm các quy tắc giai điệu trong `DEFAULT_MELODY` (`src/audio/melody.ts`): độ dài câu, xác suất đi bậc / cách bậc / nhảy quãng, xác suất luyến.
 

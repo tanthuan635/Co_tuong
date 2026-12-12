@@ -129,7 +129,7 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Tiếng đi quân: `BoardView` phát sự kiện `moveAnimated` chỉ khi đó là một nước đi thật (cùng điều kiện với hiệu ứng trượt), App phát `sfxMove`/`sfxCapture` trễ 0,19 s cho khớp lúc quân tới ô. Load FEN / ván mới / vào lại ván không phát.
 - Nhạc kết thúc chỉ phát khi ván vừa kết thúc bằng một nước đi trong phiên này (`lastSoundPly`).
 - Test e2e đọc nhật ký `window.__coTuongAudioLog` (`logSound` trong context.ts). WebKit của Playwright trên Windows không có Web Audio.
-- Thông số nhạc: `MUSIC_PARAMS` (music.ts) và `DEFAULT_MELODY` (melody.ts), xem README.
+- Nhạc nền 2 bè: đàn tranh (giai điệu, `generateMelody`) + sáo (bè, `generateHarmony`, neo theo thời điểm bắt đầu mỗi lô 8 câu). Thông số: `MUSIC_PARAMS` (music.ts), `DEFAULT_MELODY` / `DEFAULT_HARMONY` (melody.ts), xem README.
 - Service worker: lần cài đầu (trang chưa có controller) không hiện thông báo "Có phiên bản mới" (WebKit báo 'installed' sau khi clients.claim gán controller).
 
 ### Mã tiến độ (`src/progressCode.ts`)
