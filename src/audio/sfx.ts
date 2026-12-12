@@ -84,8 +84,9 @@ function play(name: string, delay: number, fn: (a: Buses, t: number) => void) {
   if (!a) return
   try {
     fn(a, a.ctx.currentTime + Math.max(0, delay))
-  } catch {
-    // trình duyệt lỗi Web Audio: im lặng
+  } catch (e) {
+    // trình duyệt lỗi Web Audio: im lặng (ghi ở mức debug để dễ dò lỗi)
+    console.debug('[sfx]', name, e)
   }
 }
 

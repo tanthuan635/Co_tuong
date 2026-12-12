@@ -44,6 +44,7 @@ src/
   progress.ts     # mở khoá cấp độ (maxUnlockedLevel, localStorage): hàm thuần + test
   progressCode.ts # mã chuyển tiến độ CT-XXXX-XXXX: mã hoá/giải mã, checksum, quy tắc nhập (hàm thuần + test)
   pwa/            # đăng ký service worker, nút cài đặt (install.ts có test)
+  audio/          # âm thanh tự sinh: context.ts (AudioContext dùng chung), sfx.ts, music.ts, melody.ts (có test), pluck.ts, settings.ts (có test)
   App.vue
 scripts/copy-engine.mjs   # postinstall: copy engine vào public/engine/ (file .js/.wasm bị gitignore)
 docs/                     # ảnh chụp màn hình cho README
@@ -123,6 +124,14 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Cài đặt đã lưu mà chọn cấp chưa mở thì lùi về cấp cao nhất đã mở. Sảnh hiện cấp khoá (mờ, ổ khoá, "Thắng cấp N để mở"). Hộp kết thúc ván hiện "Đã mở khoá cấp…" + nút "Chơi cấp N", thắng cấp 5 khi đã mở hết thì chúc mừng riêng.
 - Chế độ dev: nút "Mở tất cả" / "Reset tiến độ". `test:webkit` dùng `page.addInitScript` đặt maxUnlockedLevel = 5 để test được cấp 5.
 
+### Âm thanh (`src/audio/`)
+- Không dùng file âm thanh. Một AudioContext dùng chung, tạo sau thao tác đầu tiên (`installAudioUnlock` trong main.ts). Bus hiệu ứng và bus nhạc đi qua một DynamicsCompressor.
+- Tiếng đi quân: `BoardView` phát sự kiện `moveAnimated` chỉ khi đó là một nước đi thật (cùng điều kiện với hiệu ứng trượt), App phát `sfxMove`/`sfxCapture` trễ 0,19 s cho khớp lúc quân tới ô. Load FEN / ván mới / vào lại ván không phát.
+- Nhạc kết thúc chỉ phát khi ván vừa kết thúc bằng một nước đi trong phiên này (`lastSoundPly`).
+- Test e2e đọc nhật ký `window.__coTuongAudioLog` (`logSound` trong context.ts). WebKit của Playwright trên Windows không có Web Audio.
+- Thông số nhạc: `MUSIC_PARAMS` (music.ts) và `DEFAULT_MELODY` (melody.ts), xem README.
+- Service worker: lần cài đầu (trang chưa có controller) không hiện thông báo "Có phiên bản mới" (WebKit báo 'installed' sau khi clients.claim gán controller).
+
 ### Mã tiến độ (`src/progressCode.ts`)
 - `CT-` + 8 ký tự, bảng chữ 31 ký tự (bỏ 0/O, 1/I/L): [phiên bản][5 ký tự dữ liệu][2 ký tự kiểm tra]. Dữ liệu = (cấp đã mở 1–5, đối thủ 0–5, màu Đỏ/Đen/Ngẫu nhiên) xáo bằng phép nhân khả nghịch mod 31⁵; kiểm tra = tổng có trọng số mod 31 (bắt mọi lỗi sai 1 ký tự).
 - Đổi định dạng thì tăng `CODE_VERSION` và vẫn đọc được v1; mã có phiên bản lớn hơn thì báo "phiên bản mới hơn".
@@ -135,7 +144,7 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Service worker luôn gắn lại COOP/COEP vào response và dùng `ignoreVary` khi tra cache (server có thể trả `Vary: Origin`, thẻ `<script crossorigin>` gửi Origin nên không khớp). Bỏ một trong hai thì offline hỏng hoặc mất cross-origin isolation (cấp 5 hỏng).
 - Không tự skipWaiting: có bản mới thì `UpdateToast` hiện "Có phiên bản mới, bấm để tải lại".
 - Nút cài ở sảnh: `src/pwa/install.ts` (hàm thuần có test). iOS mở hướng dẫn kèm hình `IosInstallArt`. "Để sau" lưu ở key `co-tuong:install-dismissed:v1`, 7 ngày.
-- `npm run test:webkit` gồm cả `e2e/offline.spec.ts` và `e2e/progress-code.spec.ts`.
+- `npm run test:webkit` gồm cả `e2e/offline.spec.ts`, `e2e/progress-code.spec.ts` và `e2e/sound.spec.ts`.
 
 ### Chưa làm / để sau
 - Luật đuổi mãi; đồng hồ.
