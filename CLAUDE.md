@@ -140,8 +140,10 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Service worker tự viết (không dùng vite-plugin-pwa): `scripts/sw-template.js` + plugin `scripts/sw-plugin.mjs` sinh `dist/sw.js` (precache mọi file, phiên bản = băm nội dung + template). Chỉ đăng ký ở bản build (`src/pwa/serviceWorker.ts`).
 - Service worker luôn gắn lại COOP/COEP vào response và dùng `ignoreVary` khi tra cache (server có thể trả `Vary: Origin`, thẻ `<script crossorigin>` gửi Origin nên không khớp). Bỏ một trong hai thì offline hỏng hoặc mất cross-origin isolation (cấp 5 hỏng).
 - Không tự skipWaiting: có bản mới thì `UpdateToast` hiện "Có phiên bản mới, bấm để tải lại".
+- Phiên bản `sw.js` = băm nội dung (template + mọi file của `dist/`), không dùng version trong package.json. Lần cài đầu nhận ra bằng `!reg.active` (không dựa vào controller: WebKit gán controller trước khi báo installed, Shift+F5 thì không có controller).
+- `scripts/build-mark.mjs`: chỉ cho test, `CO_TUONG_BUILD_MARK=X` gắn `<meta name="co-tuong-build-mark">` vào index.html. `e2e/pwa-update.spec.ts` build A/B thật và kiểm tra cập nhật.
 - Nút cài ở sảnh: `src/pwa/install.ts` (hàm thuần có test). iOS mở hướng dẫn kèm hình `IosInstallArt`. "Để sau" lưu ở key `co-tuong:install-dismissed:v1`, 7 ngày.
-- `npm run test:webkit` gồm cả `e2e/offline.spec.ts`, `e2e/progress-code.spec.ts` và `e2e/movelist-undo.spec.ts`.
+- `npm run test:webkit` gồm cả `e2e/offline.spec.ts`, `e2e/progress-code.spec.ts`, `e2e/movelist-undo.spec.ts` và `e2e/pwa-update.spec.ts`.
 
 ### Chưa làm / để sau
 - Luật đuổi mãi; đồng hồ.
