@@ -807,6 +807,9 @@ h1 {
 .history {
   grid-area: history;
   min-height: 0;
+  /* Không cho nội dung lịch sử góp vào chiều cao hàng lưới: chiều cao do bàn cờ quyết định,
+     khung Nước đi lấp đầy phần còn lại và tự cuộn bên trong */
+  contain: size;
 }
 .board-wrap {
   grid-area: board;
@@ -929,6 +932,11 @@ h1 {
     border-radius: 9px;
   }
   /* Điện thoại: bỏ cuộn lịch sử và nút Ván mới to; thay bằng dải nước đi gọn + nút nhỏ trên đầu trang */
+  /* (khung Nước đi nếu hiện ở màn hẹp: chiều cao cố định, cuộn bên trong) */
+  .history {
+    contain: none;
+    height: clamp(180px, 32vh, 320px);
+  }
   .app .layout > .history,
   .controls,
   .game-header .mode {
