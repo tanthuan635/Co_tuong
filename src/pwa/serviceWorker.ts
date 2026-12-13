@@ -23,10 +23,12 @@ export function registerServiceWorker(): void {
 
   window.addEventListener('load', async () => {
     try {
-      // Trang chưa có service worker điều khiển => lần cài này là lần đầu, không phải bản cập nhật.
-      // (WebKit báo 'installed' sau khi clients.claim() đã gán controller, nên không dựa vào controller được.)
-      let firstInstall = !navigator.serviceWorker.controller
-      const reg = await navigator.serviceWorker.register('/sw.js')
+      // updateViaCache 'none': mỗi lần kiểm tra cập nhật đều tải sw.js mới từ server, không lấy từ HTTP cache
+      const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+      // Chưa có worker nào active => lần cài này là lần đầu, không phải bản cập nhật.
+      // (WebKit báo 'installed' sau khi clients.claim() đã gán controller, nên không dựa vào controller được;
+      // cũng không dựa vào controller lúc tải trang vì Shift+F5 bỏ qua service worker dù đã cài.)
+      let firstInstall = !reg.active
       // Đã có bản mới chờ sẵn từ lần trước
       if (reg.waiting && navigator.serviceWorker.controller) markWaiting(reg.waiting)
       reg.addEventListener('updatefound', () => {
