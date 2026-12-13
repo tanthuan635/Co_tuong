@@ -31,7 +31,7 @@ src/
     types.ts      # Board, Piece, Move, Position + hệ toạ độ
     fen.ts        # parse/xuất FEN, chuyển Move <-> UCI
     rules.ts      # sinh nước đi, chiếu, chiếu bí, perft
-    game.ts       # lịch sử ván, hoà lặp 3 lần, chiếu mãi
+    game.ts       # lịch sử ván, đi lại (undo, undoPlies), hoà lặp 3 lần, chiếu mãi
     notation.ts   # ký hiệu nước đi tiếng Việt ("Pháo 2 bình 5")
   engine/
     types.ts      # interface Engine + giao thức message với Worker
@@ -84,7 +84,7 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 ### Bước 2: Chơi 2 người trên giao diện
 - Click chọn quân, hiện chấm ở các ô đi được, click để đi.
 - Đánh dấu nước vừa đi, báo "Chiếu!", báo kết thúc ván.
-- Ván mới, lật bàn cờ (chọn cầm Đỏ hay Đen).
+- Đi lại, ván mới, lật bàn cờ (chọn cầm Đỏ hay Đen).
 
 ### Bước 3: AI minimax (`engine/minimax/`), cấp 1–4
 - Negamax + alpha-beta, iterative deepening, sắp xếp nước đi (ưu tiên nước ăn quân theo MVV-LVA).
@@ -130,7 +130,12 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Nhạc kết thúc chỉ phát khi ván vừa kết thúc bằng một nước đi trong phiên này (`lastSoundPly`).
 - Test e2e đọc nhật ký `window.__coTuongAudioLog` (`logSound` trong context.ts). WebKit của Playwright trên Windows không có Web Audio.
 - Nhạc nền 2 bè: đàn tranh (giai điệu, `generateMelody`) + sáo (bè, `generateHarmony`, neo theo thời điểm bắt đầu mỗi lô 8 câu). Thông số: `MUSIC_PARAMS` (music.ts), `DEFAULT_MELODY` / `DEFAULT_HARMONY` (melody.ts), xem README.
-- Service worker: lần cài đầu (trang chưa có controller) không hiện thông báo "Có phiên bản mới" (WebKit báo 'installed' sau khi clients.claim gán controller).
+
+### Đi lại (undo)
+- `undoPlies(game, side)` trong `core/game.ts` (có test): đánh với máy (`side` = màu người chơi) lùi về thế gần nhất tới lượt người chơi, không có thì 0 (nút khoá); hai người (`side` = null) lùi 1.
+- Nút "Đi lại" cạnh "Ván mới" (desktop), cạnh dải nước đi trên điện thoại (cao 44 px), và trong hộp kết thúc ván. Khoá khi máy đang nghĩ; nếu vẫn gọi được thì `cancelThinking()` trước.
+- Đi lại tăng `boardResetKey` -> `BoardView` đặt quân ngay vào chỗ cũ (không trượt, không coi là nước đi).
+- Khung "Nước đi" trên desktop dùng `contain: size`: chiều cao hàng lưới do bàn cờ quyết định, danh sách cuộn bên trong (`.scroller` có `min-height: 0`).
 
 ### Mã tiến độ (`src/progressCode.ts`)
 - `CT-` + 8 ký tự, bảng chữ 31 ký tự (bỏ 0/O, 1/I/L): [phiên bản][5 ký tự dữ liệu][2 ký tự kiểm tra]. Dữ liệu = (cấp đã mở 1–5, đối thủ 0–5, màu Đỏ/Đen/Ngẫu nhiên) xáo bằng phép nhân khả nghịch mod 31⁵; kiểm tra = tổng có trọng số mod 31 (bắt mọi lỗi sai 1 ký tự).
@@ -143,8 +148,10 @@ Hiện thực các hàm trong `rules.ts`. Viết test kỹ trong `core/rules.tes
 - Service worker tự viết (không dùng vite-plugin-pwa): `scripts/sw-template.js` + plugin `scripts/sw-plugin.mjs` sinh `dist/sw.js` (precache mọi file, phiên bản = băm nội dung + template). Chỉ đăng ký ở bản build (`src/pwa/serviceWorker.ts`).
 - Service worker luôn gắn lại COOP/COEP vào response và dùng `ignoreVary` khi tra cache (server có thể trả `Vary: Origin`, thẻ `<script crossorigin>` gửi Origin nên không khớp). Bỏ một trong hai thì offline hỏng hoặc mất cross-origin isolation (cấp 5 hỏng).
 - Không tự skipWaiting: có bản mới thì `UpdateToast` hiện "Có phiên bản mới, bấm để tải lại".
+- Phiên bản `sw.js` = băm nội dung (template + mọi file của `dist/`), không dùng version trong package.json. Lần cài đầu nhận ra bằng `!reg.active` (không dựa vào controller: WebKit gán controller trước khi báo installed, Shift+F5 thì không có controller).
+- `scripts/build-mark.mjs`: chỉ cho test, `CO_TUONG_BUILD_MARK=X` gắn `<meta name="co-tuong-build-mark">` vào index.html. `e2e/pwa-update.spec.ts` build A/B thật và kiểm tra cập nhật.
 - Nút cài ở sảnh: `src/pwa/install.ts` (hàm thuần có test). iOS mở hướng dẫn kèm hình `IosInstallArt`. "Để sau" lưu ở key `co-tuong:install-dismissed:v1`, 7 ngày.
-- `npm run test:webkit` gồm cả `e2e/offline.spec.ts`, `e2e/progress-code.spec.ts` và `e2e/sound.spec.ts`.
+- `npm run test:webkit` gồm cả `e2e/offline.spec.ts`, `e2e/progress-code.spec.ts`, `e2e/movelist-undo.spec.ts`, `e2e/pwa-update.spec.ts` và `e2e/sound.spec.ts`.
 
 ### Chưa làm / để sau
 - Luật đuổi mãi; đồng hồ.

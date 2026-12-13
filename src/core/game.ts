@@ -47,6 +47,21 @@ export function undo(game: Game, plies = 1): Game {
   }
 }
 
+/**
+ * Số nửa nước cần lùi khi bấm "Đi lại".
+ * - `side` = màu người chơi khi đánh với máy: lùi về thế gần nhất (trước thế hiện tại) tới lượt người chơi,
+ *   thường là 2 nửa nước (nước của máy + nước của mình), là 1 nếu máy chưa kịp đi. Không có thế nào như vậy
+ *   (cầm Đen, máy mới đi nước đầu) thì 0 = không đi lại được.
+ * - `side` = null (hai người chơi): lùi 1 nửa nước.
+ */
+export function undoPlies(game: Game, side: Color | null): number {
+  const n = game.moves.length
+  if (n === 0) return 0
+  if (side === null) return 1
+  for (let k = 1; k <= n; k++) if (game.positions[n - k]!.turn === side) return k
+  return 0
+}
+
 /** Khoá so sánh thế cờ: vị trí quân + bên đi (bỏ qua bộ đếm nước). */
 export function positionKey(pos: Position): string {
   const [placement, side] = toFen(pos).split(' ')

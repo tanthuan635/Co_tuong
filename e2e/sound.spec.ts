@@ -40,6 +40,12 @@ test('đi quân, ăn quân, máy đi đều có tiếng; vào lại ván thì im
   await playMove(page, [7, 7], [0, 7]) // pháo ăn mã
   await expect.poll(() => soundLog(page)).toEqual(['move', 'move', 'capture'])
 
+  // Đi lại: quân về chỗ cũ ngay, không phát tiếng
+  await clearLog(page)
+  await page.locator('.undo-btn:visible').click()
+  await page.waitForTimeout(600)
+  expect(await soundLog(page)).toEqual([])
+
   // Về sảnh rồi "Tiếp tục": bàn cờ hiện lại nhưng không phát tiếng đi quân
   await page.locator('.back').click()
   await clearLog(page)

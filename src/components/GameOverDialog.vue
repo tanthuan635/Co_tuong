@@ -12,8 +12,10 @@ const props = defineProps<{
   unlocked?: { level: number; label: string } | null
   /** Thắng cấp cao nhất khi đã mở hết các cấp. */
   champion?: boolean
+  /** Còn đi lại được (hiện nút "Đi lại": đóng hộp, ván tiếp tục). */
+  canUndo?: boolean
 }>()
-const emit = defineEmits<{ newGame: []; close: []; playLevel: [level: number] }>()
+const emit = defineEmits<{ newGame: []; close: []; playLevel: [level: number]; undo: [] }>()
 
 /** Con dấu đỏ trên đầu cuộn: Thắng / Bại / Hoà / Vô địch. */
 const seal = computed(() => (props.champion ? '冠' : props.tone === 'win' ? '勝' : props.tone === 'lose' ? '敗' : '和'))
@@ -62,6 +64,7 @@ watch(
               Chơi cấp {{ unlocked.level }}
             </button>
             <button type="button" :class="{ primary: !unlocked }" @click="emit('newGame')">Ván mới</button>
+            <button v-if="canUndo" type="button" @click="emit('undo')">↶ Đi lại</button>
             <button type="button" @click="emit('close')">Xem lại bàn cờ</button>
           </div>
         </div>

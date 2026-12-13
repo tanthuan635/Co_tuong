@@ -160,6 +160,8 @@ h2 {
 }
 .scroller {
   flex: 1;
+  /* min-height: 0 để flex item co lại được, nếu không overflow-y: auto không bao giờ cuộn */
+  min-height: 0;
   overflow-y: auto;
   padding: 4px 6px 8px;
   scroll-behavior: smooth;

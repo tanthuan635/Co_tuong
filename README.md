@@ -15,6 +15,7 @@ Web game cờ tướng chơi với máy, chạy hoàn toàn trên trình duyệt
 - Chơi với máy (5 cấp) hoặc 2 người trên cùng máy; chọn cầm Đỏ hay Đen (bàn cờ tự lật).
 - Chấm gợi ý nước đi, đánh dấu nước vừa đi, báo "Chiếu!", hộp thông báo kết thúc ván kèm lý do.
 - Lịch sử nước đi theo **ký hiệu Việt** ("Pháo 2 bình 5", "Mã 8 tiến 7", "Xe trước tiến 2"); trên điện thoại là một dải ngang viết tắt ("P2-5", "M8.7", "Xt.2").
+- **Đi lại:** đánh với máy thì lùi về lượt gần nhất của mình (thường là 2 nửa nước; cầm Đen mà máy mới đi nước đầu thì chưa đi lại được), hai người chơi thì lùi 1 nửa nước. Khoá khi máy đang nghĩ. Ván đã kết thúc vẫn đi lại được (hộp thông báo có nút "Đi lại"), luật mở khoá không đổi. Quân hiện ngay ở vị trí cũ, không trượt.
 - Ván mới, quay về sảnh (ván dở được lưu để chơi tiếp).
 - Hiệu ứng: quân nhấc lên khi chọn, trượt và nảy khi đặt xuống, quân bị ăn bay ra, vệt nước vừa đi, dấu "Chiếu!"; sảnh mở cổng và cuộn giấy, hộp kết thúc ván dạng cuộn (thua thì ngả xám rồi bị xé). Tắt hết nếu hệ điều hành bật "giảm chuyển động".
 - Giao diện co giãn tới điện thoại 360 px; nhớ cấp độ và màu quân đã chọn.
@@ -44,7 +45,7 @@ src/
     types.ts       Board, Piece, Move, Position + hệ toạ độ
     fen.ts         FEN (chuẩn Fairy-Stockfish) và nước đi UCI
     rules.ts       sinh nước đi, chiếu, chiếu bí, perft
-    game.ts        lịch sử ván, hoà lặp 3 lần, chiếu mãi
+    game.ts        lịch sử ván, đi lại (undo), hoà lặp 3 lần, chiếu mãi
     notation.ts    ký hiệu nước đi tiếng Việt
   engine/
     types.ts       interface Engine + giao thức với Worker
@@ -74,7 +75,7 @@ src/
 
 ## Kiểm thử và đo đạc
 
-`npm run test:run` chạy 235 test (luật, FEN, ký hiệu, engine, mở khoá cấp độ, PWA, mã tiến độ, âm thanh).
+`npm run test:run` chạy 244 test (luật, FEN, ký hiệu, engine, mở khoá cấp độ, PWA, mã tiến độ, âm thanh).
 
 **Perft** từ thế ban đầu (số thế cờ ở độ sâu n):
 
@@ -171,9 +172,9 @@ Thêm các quy tắc giai điệu trong `DEFAULT_MELODY` (`src/audio/melody.ts`)
 - **Manifest:** `public/manifest.webmanifest` (standalone, màn hình dọc). Icon vẽ bằng SVG trong `public/icons/` (quân 帥 trên nền sơn mài đỏ, viền vàng); các file PNG 192/512, maskable 512 và apple-touch-icon 180 xuất bằng `node scripts/make-icons.mjs` (dùng Playwright có sẵn).
 - **Service worker tự viết** (không dùng thư viện): `scripts/sw-template.js`. Lúc build, plugin `scripts/sw-plugin.mjs` sinh `dist/sw.js` kèm danh sách mọi file của bản build (kể cả engine Fairy-Stockfish, wasm khoảng 1,6 MB) và mã phiên bản băm theo nội dung. Lần tải đầu precache toàn bộ, từ đó app chạy từ cache.
 - **Offline vẫn cross-origin isolated:** mọi response service worker trả về đều được gắn lại header COOP/COEP, nên khi mất mạng `crossOriginIsolated` vẫn là `true` và cấp 5 (cần `SharedArrayBuffer`) vẫn chạy. Đã kiểm tra trên WebKit và Chromium, kể cả khi tắt hẳn server.
-- **Cập nhật:** có bản mới thì hiện thông báo nhỏ "Có phiên bản mới, bấm để tải lại"; không bao giờ tự tải lại giữa ván.
+- **Cập nhật:** `sw.js` mang mã phiên bản = băm SHA-256 của template service worker và mọi file trong `dist/` (đường dẫn + nội dung), sinh lại sau mỗi lần build, không phụ thuộc version trong `package.json`. Nội dung đổi thì `sw.js` đổi, build lại y nguyên thì không đổi (không báo cập nhật giả). Trình duyệt tải lại `sw.js` không qua cache (`updateViaCache: "none"`, Vercel trả `Cache-Control: no-cache`), kiểm tra khi mở trang, khi quay lại tab và mỗi 30 phút. Có bản mới thì hiện thông báo nhỏ "Có phiên bản mới, bấm để tải lại"; không bao giờ tự tải lại giữa ván. Bấm vào thì bản mới được kích hoạt, trang tải lại, cache cũ bị xoá.
 - Service worker chỉ đăng ký ở bản build (`npm run build` rồi `npm run preview`), không chạy ở `npm run dev`.
-- `npm run test:webkit` có thêm bài kiểm tra offline (`e2e/offline.spec.ts`): manifest và icon hợp lệ, service worker cài xong, mất mạng thì trang vẫn mở, vẫn cross-origin isolated, nhập được mã tiến độ và chơi được cấp 1. `e2e/progress-code.spec.ts` xuất mã ở một máy (context) rồi nhập ở máy mới có localStorage trống. `e2e/sound.spec.ts` kiểm tra tiếng phát đúng lúc qua nhật ký (WebKit bản Playwright cho Windows không có Web Audio nên chỉ kiểm tra được logic và không lỗi).
+- `npm run test:webkit` có thêm bài kiểm tra offline (`e2e/offline.spec.ts`): manifest và icon hợp lệ, service worker cài xong, mất mạng thì trang vẫn mở, vẫn cross-origin isolated, nhập được mã tiến độ và chơi được cấp 1. `e2e/progress-code.spec.ts` xuất mã ở một máy (context) rồi nhập ở máy mới có localStorage trống. `e2e/pwa-update.spec.ts` tự build 2 bản A, B (biến môi trường `CO_TUONG_BUILD_MARK` gắn một thẻ meta để hai bản khác nhau), cài A, đổi server sang B rồi kiểm tra thông báo cập nhật và việc lên bản B; test này bỏ qua khi chạy với `BASE_URL`. `e2e/sound.spec.ts` kiểm tra tiếng phát đúng lúc qua nhật ký (WebKit bản Playwright cho Windows không có Web Audio nên chỉ kiểm tra được logic và không lỗi).
 
 ## Ghi công và giấy phép
 
