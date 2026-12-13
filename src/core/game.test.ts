@@ -11,6 +11,7 @@ import {
   positionKey,
   repetitionCount,
   undo,
+  undoPlies,
   type Game,
 } from './game'
 
@@ -153,5 +154,78 @@ describe('capturedBy', () => {
     const g = play(createGame(), 'b3b10', 'a10b10', 'h3e3', 'h10g8', 'e3e7')
     expect(capturedBy(g, 'red')).toEqual(['horse', 'pawn'])
     expect(capturedBy(g, 'black')).toEqual(['cannon'])
+  })
+})
+
+describe('Đi lại (undoPlies)', () => {
+  const play = (ucis: string[], fen?: string) => ucis.reduce((g, u) => playMove(g, uciToMove(u)), createGame(fen))
+  /** Ván Đỏ chiếu bí Đen (cùng chuỗi với progress.test.ts). */
+  const RED_MATES = ['b1c3','a10a9','b3b10','a9h9','h3h9','b8b1','a1b1','h8b8','b1b8','i10i8','b8i8','g10e8','i8e8','f10e9','h9i9','h10f9','e8e9','e10f10','i1i3','f9h10','i3f3','h10f9','f3f9']
+
+  it('chưa có nước nào: không đi lại được', () => {
+    expect(undoPlies(createGame(), 'red')).toBe(0)
+    expect(undoPlies(createGame(), null)).toBe(0)
+  })
+
+  it('hai người chơi: lùi 1 nửa nước', () => {
+    expect(undoPlies(play(['h3e3']), null)).toBe(1)
+    expect(undoPlies(play(['h3e3', 'h10g8']), null)).toBe(1)
+  })
+
+  describe('đánh với máy, cầm Đỏ', () => {
+    it('máy đã trả lời: lùi 2 nửa nước về lượt mình', () => {
+      const g = play(['h3e3', 'h10g8'])
+      expect(undoPlies(g, 'red')).toBe(2)
+      const back = undo(g, undoPlies(g, 'red'))
+      expect(back.moves).toHaveLength(0)
+      expect(currentPosition(back).turn).toBe('red')
+      expect(toFen(currentPosition(back))).toBe(START_FEN)
+    })
+    it('máy chưa đi (mình vừa đi): lùi 1 nửa nước', () => {
+      const g = play(['h3e3', 'h10g8', 'b1c3'])
+      expect(undoPlies(g, 'red')).toBe(1)
+      expect(currentPosition(undo(g, 1)).turn).toBe('red')
+    })
+  })
+
+  describe('đánh với máy, cầm Đen', () => {
+    it('máy mới đi nước đầu: khoá (0)', () => {
+      expect(undoPlies(play(['h3e3']), 'black')).toBe(0)
+    })
+    it('máy đã trả lời nước của mình: lùi 2 nửa nước, vẫn giữ nước đầu của máy', () => {
+      const g = play(['h3e3', 'h10g8', 'b1c3'])
+      expect(undoPlies(g, 'black')).toBe(2)
+      const back = undo(g, 2)
+      expect(back.moves).toHaveLength(1)
+      expect(currentPosition(back).turn).toBe('black')
+    })
+    it('mình vừa đi, máy chưa trả lời: lùi 1', () => {
+      expect(undoPlies(play(['h3e3', 'h10g8']), 'black')).toBe(1)
+    })
+  })
+
+  it('sau khi thắng vẫn đi lại được: ván tiếp tục, nước vừa đi và trạng thái chiếu cập nhật', () => {
+    const won = play(RED_MATES)
+    expect(gameResult(won).status).toBe('checkmate')
+    const k = undoPlies(won, 'red')
+    expect(k).toBe(1)
+    const back = undo(won, k)
+    expect(gameResult(back).status).toBe('ongoing')
+    expect(currentPosition(back).turn).toBe('red')
+    expect(lastMove(back)).toEqual(uciToMove(RED_MATES[RED_MATES.length - 2]!))
+    expect(back.positions).toHaveLength(RED_MATES.length)
+  })
+
+  it('đi lại cập nhật đúng lịch sử lặp nước', () => {
+    // Xe hai bên đi qua đi lại: thế ban đầu lặp lại
+    const loop = ['a1a2', 'a10a9', 'a2a1', 'a9a10']
+    const g = play([...loop, ...loop])
+    expect(repetitionCount(g)).toBe(3)
+    expect(gameResult(g).status).toBe('draw')
+    const back = undo(g, undoPlies(g, null))
+    expect(repetitionCount(back)).toBeLessThan(3)
+    expect(gameResult(back).status).toBe('ongoing')
+    // Đi lại đúng nước đó thì lại hoà như cũ
+    expect(gameResult(playMove(back, uciToMove('a9a10'))).status).toBe('draw')
   })
 })
