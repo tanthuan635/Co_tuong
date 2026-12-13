@@ -606,9 +606,11 @@ function onLoadFen(fen: string) {
       :tone="dialogState.tone"
       :unlocked="dialogState.unlocked"
       :champion="dialogState.champion"
+      :can-undo="!dialogPreview && canUndo"
       @new-game="onDialogNewGame"
       @play-level="onDialogPlayLevel"
       @close="onDialogClose"
+      @undo="onUndo"
     />
 
     <UpdateToast />

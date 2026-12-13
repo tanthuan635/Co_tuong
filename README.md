@@ -15,6 +15,7 @@ Web game cờ tướng chơi với máy, chạy hoàn toàn trên trình duyệt
 - Chơi với máy (5 cấp) hoặc 2 người trên cùng máy; chọn cầm Đỏ hay Đen (bàn cờ tự lật).
 - Chấm gợi ý nước đi, đánh dấu nước vừa đi, báo "Chiếu!", hộp thông báo kết thúc ván kèm lý do.
 - Lịch sử nước đi theo **ký hiệu Việt** ("Pháo 2 bình 5", "Mã 8 tiến 7", "Xe trước tiến 2"); trên điện thoại là một dải ngang viết tắt ("P2-5", "M8.7", "Xt.2").
+- **Đi lại:** đánh với máy thì lùi về lượt gần nhất của mình (thường là 2 nửa nước; cầm Đen mà máy mới đi nước đầu thì chưa đi lại được), hai người chơi thì lùi 1 nửa nước. Khoá khi máy đang nghĩ. Ván đã kết thúc vẫn đi lại được (hộp thông báo có nút "Đi lại"), luật mở khoá không đổi. Quân hiện ngay ở vị trí cũ, không trượt.
 - Ván mới, quay về sảnh (ván dở được lưu để chơi tiếp).
 - Hiệu ứng: quân nhấc lên khi chọn, trượt và nảy khi đặt xuống, quân bị ăn bay ra, vệt nước vừa đi, dấu "Chiếu!"; sảnh mở cổng và cuộn giấy, hộp kết thúc ván dạng cuộn (thua thì ngả xám rồi bị xé). Tắt hết nếu hệ điều hành bật "giảm chuyển động".
 - Giao diện co giãn tới điện thoại 360 px; nhớ cấp độ và màu quân đã chọn.
@@ -43,7 +44,7 @@ src/
     types.ts       Board, Piece, Move, Position + hệ toạ độ
     fen.ts         FEN (chuẩn Fairy-Stockfish) và nước đi UCI
     rules.ts       sinh nước đi, chiếu, chiếu bí, perft
-    game.ts        lịch sử ván, hoà lặp 3 lần, chiếu mãi
+    game.ts        lịch sử ván, đi lại (undo), hoà lặp 3 lần, chiếu mãi
     notation.ts    ký hiệu nước đi tiếng Việt
   engine/
     types.ts       interface Engine + giao thức với Worker
@@ -73,7 +74,7 @@ src/
 
 ## Kiểm thử và đo đạc
 
-`npm run test:run` chạy 217 test (luật, FEN, ký hiệu, engine, mở khoá cấp độ, PWA, mã tiến độ).
+`npm run test:run` chạy 226 test (luật, FEN, ký hiệu, engine, mở khoá cấp độ, PWA, mã tiến độ).
 
 **Perft** từ thế ban đầu (số thế cờ ở độ sâu n):
 
