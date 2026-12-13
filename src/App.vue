@@ -10,7 +10,7 @@ import MoveList from './components/MoveList.vue'
 import MoveStrip from './components/MoveStrip.vue'
 import UpdateToast from './components/UpdateToast.vue'
 import { moveToUci, toFen, uciToMove } from './core/fen'
-import { capturedBy, createGame, currentPosition, gameResult, lastMove, playMove, type Game } from './core/game'
+import { capturedBy, createGame, currentPosition, gameResult, lastMove, playMove, undo, undoPlies, type Game } from './core/game'
 import { movesToVietnamese } from './core/notation'
 import { findKing, isInCheck, legalMovesFrom } from './core/rules'
 import { opposite, type Color, type ColorChoice, type Square } from './core/types'
@@ -330,6 +330,27 @@ function onSquareClick(sq: Square) {
   selected.value = piece && piece.color === position.value.turn && !reselect ? sq : null
 }
 
+// ---- Đi lại ----
+
+/** Bên của người chơi khi đánh với máy; null khi hai người chơi. */
+const undoSide = computed(() => (vsAI.value ? playerColor.value : null))
+/** Khoá khi máy đang nghĩ hoặc không còn nước nào để lùi (cầm Đen, máy mới đi nước đầu). */
+const canUndo = computed(() => !thinking.value && undoPlies(game.value, undoSide.value) > 0)
+/** Tăng mỗi lần đi lại để bàn cờ đặt quân ngay vào chỗ cũ (không trượt). */
+const boardResetKey = ref(0)
+
+function onUndo() {
+  const k = undoPlies(game.value, undoSide.value)
+  if (k === 0) return
+  // Phòng hờ: nếu máy đang nghĩ thì huỷ lượt tìm của worker trước khi lùi
+  if (thinking.value) cancelThinking()
+  boardResetKey.value++
+  game.value = undo(game.value, k)
+  selected.value = null
+  // Ván đã kết thúc thì đóng hộp thông báo, ván tiếp tục
+  dialogOpen.value = false
+}
+
 function onNewGame() {
   dialogOpen.value = false
   cancelThinking()
@@ -509,6 +530,7 @@ function onLoadFen(fen: string) {
             :last-move="last"
             :check-square="checkSquare"
             :flipped="playerColor === 'black'"
+            :reset-key="boardResetKey"
             @square-click="onSquareClick"
           />
         </div>
@@ -523,14 +545,23 @@ function onLoadFen(fen: string) {
         :captured="capturedBy(game, bottomColor)"
       />
 
-      <MoveStrip
-        class="strip"
-        :notations="notations"
-        :first-turn="game.positions[0]!.turn"
-        :first-number="game.positions[0]!.fullmoveNumber"
-      />
+      <!-- Điện thoại / tablet dọc: dải nước đi viết tắt + nút Đi lại (đủ to để chạm) -->
+      <div class="strip-row">
+        <MoveStrip
+          class="strip"
+          :notations="notations"
+          :first-turn="game.positions[0]!.turn"
+          :first-number="game.positions[0]!.fullmoveNumber"
+        />
+        <button type="button" class="undo-btn undo-mini" :disabled="!canUndo" title="Đi lại" @click="onUndo">
+          <span aria-hidden="true">↶</span> Đi lại
+        </button>
+      </div>
 
       <div class="controls">
+        <button type="button" class="undo-btn" :disabled="!canUndo" title="Đi lại" @click="onUndo">
+          <span aria-hidden="true">↶</span> Đi lại
+        </button>
         <button type="button" class="new-game" @click="requestNewGame">Ván mới</button>
       </div>
 
@@ -797,9 +828,57 @@ h1 {
 }
 /* Dải nước đi viết tắt và nút Ván mới nhỏ trên đầu trang: chỉ dùng trên điện thoại */
 /* (chọn qua .app .layout để thắng display của style scoped trong component) */
-.app .layout > .strip,
+.app .layout > .strip-row,
 .new-game-mini {
   display: none;
+}
+/* Nút Đi lại: gỗ nâu viền vàng, cùng kiểu với nút Ván mới */
+.undo-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  min-height: 42px;
+  padding: 4px 14px;
+  border: none;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 8px),
+    linear-gradient(180deg, #8a5a2b, #5b3a1a);
+  color: #fdf3dc;
+  box-shadow:
+    inset 0 0 0 1.5px var(--gold),
+    inset 0 2px 0 rgba(255, 230, 180, 0.3),
+    0 3px 0 #3a230e,
+    0 6px 14px rgba(60, 30, 10, 0.25);
+  cursor: pointer;
+  transition:
+    transform 100ms,
+    box-shadow 100ms,
+    filter 120ms,
+    opacity 150ms;
+}
+.undo-btn span {
+  font-size: 1.25em;
+  line-height: 1;
+}
+.undo-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.undo-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 0 0 1.5px var(--gold),
+    0 1px 0 #3a230e;
+}
+.undo-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .notes {
   grid-area: notes;
@@ -942,9 +1021,20 @@ h1 {
   .game-header .mode {
     display: none;
   }
-  .app .layout > .strip {
+  .app .layout > .strip-row {
     display: flex;
     grid-area: strip;
+    align-items: center;
+    gap: 8px;
+  }
+  .strip-row .strip {
+    flex: 1;
+    min-width: 0;
+  }
+  .undo-mini {
+    min-height: 44px;
+    padding: 4px 10px;
+    font-size: 0.85rem;
   }
   .new-game-mini {
     display: block;

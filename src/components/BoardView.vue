@@ -13,8 +13,10 @@ const props = withDefaults(
     checkSquare?: Square | null
     /** true: Đen ở dưới (người chơi cầm Đen). */
     flipped?: boolean
+    /** Tăng lên khi bàn cờ đổi không phải do đi quân (vd. đi lại): quân hiện ngay ở chỗ mới, không trượt. */
+    resetKey?: number
   }>(),
-  { selected: null, targets: () => [], lastMove: null, checkSquare: null, flipped: false },
+  { selected: null, targets: () => [], lastMove: null, checkSquare: null, flipped: false, resetKey: 0 },
 )
 const emit = defineEmits<{ squareClick: [sq: Square] }>()
 
@@ -100,6 +102,7 @@ const freshIds = (board: Board): (number | null)[] =>
   board.flatMap((row) => row.map((cell) => (cell ? nextId++ : null)))
 
 const ids = shallowRef<(number | null)[]>(freshIds(props.board))
+let lastResetKey = props.resetKey
 
 /** Quân vừa bị ăn: vẽ thêm một lúc rồi bay ra khỏi bàn. */
 const ghosts = ref<{ id: number; row: number; col: number; piece: Piece }[]>([])
@@ -119,12 +122,16 @@ onBeforeUnmount(() => timers.forEach((t) => window.clearTimeout(t)))
 watch(
   () => props.board,
   (board, prev) => {
+    // Đi lại (resetKey đổi): không coi là nước đi, quân hiện ngay ở vị trí cũ
+    const reset = props.resetKey !== lastResetKey
+    lastResetKey = props.resetKey
     const m = props.lastMove
     const old = ids.value
     const fromIdx = m ? m.from.row * 9 + m.from.col : -1
     const toIdx = m ? m.to.row * 9 + m.to.col : -1
     const movedPiece = m && board[m.to.row]?.[m.to.col]
     const isThatMove =
+      !reset &&
       m &&
       prev &&
       !board[m.from.row]?.[m.from.col] &&
